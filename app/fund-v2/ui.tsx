@@ -1,7 +1,9 @@
 "use client";
 
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import { fmtAmount } from '@/lib/fund';
+import { DURATION, EASE_OUT } from '@/lib/motion';
 
 export function Amount({ value, kind, size = 'base' }: {
   value: number; kind?: 'in' | 'out' | 'neutral'; size?: 'sm' | 'base' | 'lg' | 'xl';
@@ -35,21 +37,44 @@ export function Sheet({ open, onClose, title, 'aria-label': ariaLabel, children 
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [open, onClose]);
-  if (!open) return null;
+  const desktop = useIsDesktop();
+  const hidden = desktop ? { opacity: 0, scale: 0.96 } : { y: '100%' };
   return (
-    <div className="fixed inset-0 z-50 flex items-end md:items-center md:justify-center">
-      <div className="absolute inset-0 bg-black/70" onClick={onClose} />
-      <div role="dialog" aria-modal="true" aria-label={ariaLabel ?? title}
-        className="relative w-full md:max-w-lg max-h-[85vh] overflow-y-auto rounded-t-xl md:rounded-xl border border-[#333333] bg-[#0a0a0a] p-4 pb-8">
-        <div className="flex items-start justify-between gap-3 mb-3">
-          {title ? <h2 className="text-base font-semibold text-white">{title}</h2> : <span />}
-          <button type="button" onClick={onClose} autoFocus
-            className="shrink-0 px-3 py-1 rounded border border-[#333333] text-sm text-gray-400 hover:text-white">關閉</button>
+    <AnimatePresence>
+      {open && (
+        <div className="fixed inset-0 z-50 flex items-end md:items-center md:justify-center">
+          <motion.div className="absolute inset-0 bg-black/70" onClick={onClose}
+            initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+            transition={{ duration: DURATION.base }} />
+          <motion.div role="dialog" aria-modal="true" aria-label={ariaLabel ?? title}
+            initial={hidden} animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ ...hidden, transition: { duration: DURATION.base, ease: EASE_OUT } }}
+            transition={{ duration: DURATION.slow, ease: EASE_OUT }}
+            className="relative w-full md:max-w-lg max-h-[85vh] overflow-y-auto rounded-t-xl md:rounded-xl border border-[#333333] bg-[#0a0a0a] p-4 pb-8">
+            <div className="flex items-start justify-between gap-3 mb-3">
+              {title ? <h2 className="text-base font-semibold text-white">{title}</h2> : <span />}
+              <button type="button" onClick={onClose} autoFocus
+                className="shrink-0 px-3 py-1 rounded border border-[#333333] text-sm text-gray-400 hover:text-white">關閉</button>
+            </div>
+            {children}
+          </motion.div>
         </div>
-        {children}
-      </div>
-    </div>
+      )}
+    </AnimatePresence>
   );
+}
+
+/** md 斷點（768px）以上為桌面；首次 render 預設 false。 */
+function useIsDesktop() {
+  const [desktop, setDesktop] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia('(min-width: 768px)');
+    const update = () => setDesktop(mq.matches);
+    update();
+    mq.addEventListener('change', update);
+    return () => mq.removeEventListener('change', update);
+  }, []);
+  return desktop;
 }
 
 export function SectionLabel({ children }: { children: React.ReactNode }) {
