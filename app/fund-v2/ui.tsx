@@ -1,16 +1,37 @@
 "use client";
 
-import { useEffect, useState } from 'react';
-import { AnimatePresence, motion } from 'framer-motion';
+import { useEffect, useRef, useState } from 'react';
+import { AnimatePresence, animate, motion, useAnimationControls, useReducedMotion } from 'framer-motion';
 import { fmtAmount } from '@/lib/fund';
-import { DURATION, EASE_OUT } from '@/lib/motion';
+import { DURATION, EASE_OUT, SPRING_PRESS, TAP_SCALE } from '@/lib/motion';
 
 export function Amount({ value, kind, size = 'base' }: {
   value: number; kind?: 'in' | 'out' | 'neutral'; size?: 'sm' | 'base' | 'lg' | 'xl';
 }) {
   const color = value < 0 ? 'text-[#FF0055]' : kind === 'in' ? 'text-[#00FF41]' : kind === 'neutral' ? 'text-gray-400' : 'text-white';
   const sz = { sm: 'text-sm', base: 'text-base', lg: 'text-xl font-semibold', xl: 'text-3xl font-bold' }[size];
-  return <span className={`font-mono tabular-nums ${sz} ${color}`}>{fmtAmount(value)}</span>;
+  const display = useRollingNumber(value);
+  return <span className={`font-mono tabular-nums ${sz} ${color}`}>{fmtAmount(display)}</span>;
+}
+
+/** 值變動時從目前顯示的數字滾到新值；首次掛載與「減少動態效果」時直接顯示。 */
+function useRollingNumber(value: number): number {
+  const [display, setDisplay] = useState(value);
+  const shown = useRef(value);
+  const reduce = useReducedMotion();
+  // 減少動態效果時直接同步（render 期間調整 state，避免停留在舊數字）
+  if (reduce && display !== value) setDisplay(value);
+  useEffect(() => {
+    if (shown.current === value) return;
+    if (reduce) { shown.current = value; return; }
+    const controls = animate(shown.current, value, {
+      duration: DURATION.number, ease: EASE_OUT,
+      onUpdate: (v) => { shown.current = v; setDisplay(Math.round(v)); },
+      onComplete: () => { shown.current = value; setDisplay(value); },
+    });
+    return () => controls.stop();
+  }, [value, reduce]);
+  return display;
 }
 
 export function Card({ children, className = '' }: { children: React.ReactNode; className?: string }) {
@@ -18,12 +39,19 @@ export function Card({ children, className = '' }: { children: React.ReactNode; 
 }
 
 export function Chip({ on, onClick, children }: { on?: boolean; onClick?: () => void; children: React.ReactNode }) {
+  const pulse = useAnimationControls();
+  const wasOn = useRef(on);
+  useEffect(() => {
+    if (on && !wasOn.current) pulse.start({ scale: [1, 1.06, 1], transition: { duration: DURATION.base, ease: EASE_OUT } });
+    wasOn.current = on;
+  }, [on, pulse]);
   return (
-    <button type="button" onClick={onClick} aria-pressed={on === undefined ? undefined : on}
+    <motion.button type="button" onClick={onClick} aria-pressed={on === undefined ? undefined : on}
+      animate={pulse} whileTap={{ scale: TAP_SCALE, transition: SPRING_PRESS }}
       className={`px-3 py-2 rounded border text-sm transition-colors ${
         on ? 'border-[#00FF41] text-[#00FF41] bg-[rgba(0,255,65,0.1)]' : 'border-[#333333] text-gray-400 hover:border-[#555555]'}`}>
       {children}
-    </button>
+    </motion.button>
   );
 }
 
