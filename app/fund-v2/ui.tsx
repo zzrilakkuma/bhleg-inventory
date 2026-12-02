@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from 'react';
-import { AnimatePresence, animate, motion, useAnimationControls, useReducedMotion } from 'framer-motion';
+import { AnimatePresence, animate, motion, useAnimationControls, useIsPresent, useReducedMotion } from 'framer-motion';
 import { fmtAmount } from '@/lib/fund';
 import { DURATION, EASE_OUT, SPRING_PRESS, TAP_SCALE } from '@/lib/motion';
 
@@ -42,7 +42,7 @@ export function Chip({ on, onClick, children }: { on?: boolean; onClick?: () => 
   const pulse = useAnimationControls();
   const wasOn = useRef(on);
   useEffect(() => {
-    if (on && !wasOn.current) pulse.start({ scale: [1, 1.06, 1], transition: { duration: DURATION.base, ease: EASE_OUT } });
+    if (on && !wasOn.current) pulse.start({ scale: [null, 1.06, 1], transition: { duration: DURATION.base, ease: EASE_OUT } });
     wasOn.current = on;
   }, [on, pulse]);
   return (
@@ -70,7 +70,7 @@ export function Sheet({ open, onClose, title, 'aria-label': ariaLabel, children 
   return (
     <AnimatePresence>
       {open && (
-        <div className="fixed inset-0 z-50 flex items-end md:items-center md:justify-center">
+        <SheetLayer>
           <motion.div className="absolute inset-0 bg-black/70" onClick={onClose}
             initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
             transition={{ duration: DURATION.base }} />
@@ -86,9 +86,19 @@ export function Sheet({ open, onClose, title, 'aria-label': ariaLabel, children 
             </div>
             {children}
           </motion.div>
-        </div>
+        </SheetLayer>
       )}
     </AnimatePresence>
+  );
+}
+
+/** 抽屜外層；退場動畫期間不攔截點擊，讓底下頁面立即可操作。 */
+function SheetLayer({ children }: { children: React.ReactNode }) {
+  const present = useIsPresent();
+  return (
+    <div className={`fixed inset-0 z-50 flex items-end md:items-center md:justify-center ${present ? '' : 'pointer-events-none'}`}>
+      {children}
+    </div>
   );
 }
 
