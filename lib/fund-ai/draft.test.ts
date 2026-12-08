@@ -23,6 +23,7 @@ const refs = {
   tags: [], templates: [], settings: {},
 } as unknown as Refs;
 const today = '2026-12-09';
+const snap = { transaction_id: 1, ord: 1, occurred_on: '2026-12-01', total: 0, main: 1000, accounts: { 6: 300 }, storages: { 10: 9999, 11: 100 } } as Snapshot;
 
 const exp = (o: Partial<ExpenseDraft> = {}): ExpenseDraft => ({
   kind: 'expense', id: 'e1', date: '2026-12-01', amount: 649, vendor: '全聯', description: '清潔用品',
@@ -73,7 +74,7 @@ test('transfer draft matches buildTransferWrite', () => {
 test('validateDraft accepts a good draft', () => {
   assert.deepEqual(validateDraft(exp(), refs, today), []);
   assert.deepEqual(validateDraft(inc(), refs, today), []);
-  assert.deepEqual(validateDraft(trf(), refs, today), []);
+  assert.deepEqual(validateDraft(trf(), refs, today, snap), []);
 });
 test('validateDraft rejects unknown or inactive ids', () => {
   const a = validateDraft(inc({ source: 'donation', memberId: 99, months: ['2026-12'] }), refs, today);
@@ -96,9 +97,37 @@ test('expense without storage and advancer is invalid', () => {
 test('donation needs member and months; transfer needs distinct ends', () => {
   const e = validateDraft(inc({ source: 'donation' }), refs, today);
   assert.ok(e.some((x) => x.includes('memberId')) && e.some((x) => x.includes('months')));
-  const t = validateDraft(trf({ to: { kind: 'storage', id: 10 } }), refs, today);
+  const t = validateDraft(trf({ to: { kind: 'storage', id: 10 } }), refs, today, snap);
   assert.ok(t.some((x) => x.includes('to')));
 });
 test('draftToWrite throws on invalid draft', () => {
   assert.throws(() => draftToWrite(exp({ amount: 0 }) as Draft, refs, null));
+});
+
+test('transfer: insufficient balance, reserve without ref, main shortfall', () => {
+  assert.ok(validateDraft(trf({ from: { kind: 'storage', id: 11 }, to: { kind: 'storage', id: 10 }, amount: 500 }), refs, today, snap).includes('來源餘額不足'));
+  const r = validateDraft(trf({ from: { kind: 'account', id: 6 }, to: { kind: 'storage', id: 10 }, amount: 100 }), refs, today, snap);
+  assert.ok(r.some((e) => e.includes('依據')));
+  assert.deepEqual(validateDraft(trf({ from: { kind: 'account', id: 6 }, to: { kind: 'storage', id: 10 }, amount: 100, decisionRef: '第3次會議' }), refs, today, snap), []);
+  assert.ok(validateDraft(trf({ to: { kind: 'account', id: 5 }, amount: 2000 }), refs, today, snap).includes('不凍結零用金不足'));
+});
+test('transfer: main account endpoint and missing snapshot rejected', () => {
+  const m = validateDraft(trf({ to: { kind: 'account', id: 1 } }), refs, today, snap);
+  assert.ok(m.some((e) => e.startsWith('to：')));
+  assert.ok(validateDraft(trf(), refs, today).includes('缺少餘額資料，無法驗證轉帳'));
+  assert.ok(validateDraft(trf(), refs, today, null).includes('缺少餘額資料，無法驗證轉帳'));
+  assert.throws(() => draftToWrite(trf({ to: { kind: 'account', id: 1 } }), refs, snap));
+});
+test('validateDraft never throws on malformed drafts', () => {
+  const bad = [
+    { kind: 'income', id: 'x', date: '2026-12-01', amount: 5, source: 'donation' },
+    { kind: 'transfer', date: '2026-12-01', amount: 5 },
+    { kind: 'bogus' }, null, {},
+  ];
+  for (const b of bad) {
+    let r: string[] = [];
+    assert.doesNotThrow(() => { r = validateDraft(b as unknown as Draft, refs, today, snap); });
+    assert.ok(r.length > 0);
+  }
+  assert.deepEqual(validateDraft({ kind: 'bogus' } as unknown as Draft, refs, today), ['未知的種類']);
 });
