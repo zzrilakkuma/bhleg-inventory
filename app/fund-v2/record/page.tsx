@@ -33,7 +33,7 @@ export default function RecordPage() {
       <div className="max-w-lg">
         <div className="flex items-center justify-between mb-4">
           <h1 className="text-xl font-bold">記</h1>
-          <div className="text-sm text-gray-400">零用金 <Amount value={snap?.main ?? 0} size="base" /></div>
+          <div className="text-sm text-gray-400">零用金 {snap ? <Amount value={snap.main} size="base" /> : <span className="text-gray-600">…</span>}</div>
         </div>
         <div className="flex gap-2 mb-4">
           {MODES.map((m) => (
