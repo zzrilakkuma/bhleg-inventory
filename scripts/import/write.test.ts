@@ -201,13 +201,16 @@ test('resetLedger refuses (before deleting) when live rows exist, unless wipeLiv
 
   const wipe = fakeClient(seed)
   assert.deepEqual(await resetLedger(wipe.client, { joinedAt: new Map(), wipeLiveData: true }), { transactions: 2, payables: 1 })
-  assert.deepEqual(wipe.calls.filter((c) => c.op === 'delete').map((c) => c.table), ['fund_payables', 'fund_transactions', 'fund_loans'])
+  assert.deepEqual(wipe.calls.filter((c) => c.op === 'delete').map((c) => c.table), ['fund_payables', 'fund_transactions', 'fund_transactions', 'fund_transactions', 'fund_loans'])
 })
 
 test('resetLedger with only import rows deletes and clears joined_at only where it equals the imported date', async () => {
   const { client, calls } = fakeClient({ fund_transactions: [{ id: 1, source: 'import' }], fund_payables: [{ id: 1, note: '[import]', created_by: null }] })
   assert.deepEqual(await resetLedger(client, { joinedAt: new Map([[9, '2024-11-01']]) }), { transactions: 0, payables: 0 })
-  assert.deepEqual(calls.filter((c) => c.op === 'delete').map((c) => c.table), ['fund_payables', 'fund_transactions', 'fund_loans'])
+  assert.deepEqual(calls.filter((c) => c.op === 'delete').map((c) => c.table), ['fund_payables', 'fund_transactions', 'fund_transactions', 'fund_transactions', 'fund_loans'])
+  // repayments and claims go first so the delete-guard trigger never sees a loan with repayments
+  assert.deepEqual(calls.filter((c) => c.op === 'delete' && c.table === 'fund_transactions').map((c) => c.filters),
+    [[['eq.type', 'repayment']], [['eq.type', 'expense_claim']], [['gte.id', 0]]])
   const upd = calls.filter((c) => c.table === 'fund_members' && c.op === 'update')
   assert.deepEqual(upd.map((c) => [c.patch, c.filters]), [[{ joined_at: null }, [['eq.id', 9], ['eq.joined_at', '2024-11-01']]]])
 })

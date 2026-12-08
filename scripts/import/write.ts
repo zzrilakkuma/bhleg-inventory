@@ -21,7 +21,10 @@ export const IMPORT_PAYABLE_MARKER = '[import]'
 export const isImportPayable = (p: { note?: string | null; created_by?: string | null }) =>
   (p.note ?? '').startsWith(IMPORT_PAYABLE_MARKER) || (p.note == null && p.created_by == null)
 
-export type LiveCounts = { transactions: number; payables: number }
+/** Transaction types other rows' delete guards depend on; resetLedger deletes these before the rest. */
+export const RESET_FIRST_TYPES = ['repayment', 'expense_claim'] as const
+
+export type LiveCounts ={ transactions: number; payables: number }
 
 /** Rows not created by the importer: transactions with source ≠ 'import' and unmarked payables. */
 export async function countLiveRows(client: SupabaseClient): Promise<LiveCounts> {
@@ -48,6 +51,11 @@ export async function resetLedger(client: SupabaseClient, opts: { joinedAt: Map<
   const live = await countLiveRows(client)
   if ((live.transactions || live.payables) && !opts.wipeLiveData) throw new LiveDataError(live)
   check('delete fund_payables', await client.from('fund_payables').delete().gte('id', 0))
+  // The delete-guard trigger refuses a loan with repayments and a claimed expense whose claim is another
+  // transaction, so remove repayments and claims first; the rest then deletes in one statement.
+  for (const type of RESET_FIRST_TYPES) {
+    check(`delete fund_transactions ${type}`, await client.from('fund_transactions').delete().eq('type', type))
+  }
   check('delete fund_transactions', await client.from('fund_transactions').delete().gte('id', 0))
   check('delete pre-ledger fund_loans', await client.from('fund_loans').delete().is('transaction_id', null))
   for (const [memberId, joined] of opts.joinedAt) {
