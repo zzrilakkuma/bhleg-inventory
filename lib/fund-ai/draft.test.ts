@@ -1,0 +1,104 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { draftToWrite, validateDraft } from './draft.ts';
+import type { ExpenseDraft, IncomeDraft, TransferDraft, Draft } from './draft.ts';
+import { buildIncomeWrite } from '../fund-v2/income.ts';
+import { buildTransferWrite, slotsFrom } from '../fund-v2/transfer.ts';
+import type { Refs, Snapshot } from '../fund-v2/api.ts';
+
+const refs = {
+  accounts: [
+    { id: 1, name: '不凍結零用金', kind: 'main', default_storage_id: 10, active: true, sort_order: 1 },
+    { id: 5, name: '廚房', kind: 'group', default_storage_id: 11, active: true, sort_order: 5 },
+    { id: 6, name: '緊急應變', kind: 'reserve', default_storage_id: 10, active: true, sort_order: 6 },
+  ],
+  storages: [
+    { id: 10, name: '郵局', active: true, sort_order: 1 },
+    { id: 11, name: '現金', active: true, sort_order: 2 },
+    { id: 12, name: '舊戶', active: false, sort_order: 3 },
+  ],
+  members: [{ id: 7, nickname: '小明', real_name: null, role: '巢穴人', default_last5: '12345', active: true, sort_order: 1, joined_at: null, left_at: null, exit_note: null, user_id: null }],
+  handlers: [{ id: 2, name: '阿美', active: true, sort_order: 1 }],
+  advancers: [{ id: 3, name: '阿傑', active: true, sort_order: 1, member_id: null }],
+  tags: [], templates: [], settings: {},
+} as unknown as Refs;
+const today = '2026-12-09';
+
+const exp = (o: Partial<ExpenseDraft> = {}): ExpenseDraft => ({
+  kind: 'expense', id: 'e1', date: '2026-12-01', amount: 649, vendor: '全聯', description: '清潔用品',
+  storageId: 10, advancerId: null, accountId: 1, tags: [], voucher: '', note: '', payableId: null, guessed: [], notes: '', ...o,
+});
+const inc = (o: Partial<IncomeDraft> = {}): IncomeDraft => ({
+  kind: 'income', id: 'i1', date: '2026-12-01', amount: 800, source: 'salon', memberId: null, payerId: null,
+  method: 'transfer', last5: '', handlerId: null, storageId: 10, allocations: [], months: [], description: '十月沙龍',
+  message: '', guessed: [], notes: '', ...o,
+});
+const trf = (o: Partial<TransferDraft> = {}): TransferDraft => ({
+  kind: 'transfer', id: 't1', date: '2026-12-01', amount: 500, from: { kind: 'storage', id: 10 },
+  to: { kind: 'storage', id: 11 }, decisionRef: '', guessed: [], notes: '', ...o,
+});
+
+test('expense draft with advancer becomes off-ledger unclaimed', () => {
+  const w = draftToWrite(exp({ storageId: null, advancerId: 3 }), refs, null);
+  assert.equal((w.tx as { off_ledger?: boolean }).off_ledger, true);
+  assert.equal(w.lines.length, 0);
+  assert.equal(w.sub?.row.claim_status, 'unclaimed');
+});
+test('expense draft with storage writes one negative line', () => {
+  const w = draftToWrite(exp(), refs, null);
+  assert.deepEqual(w.lines, [{ account_id: 1, storage_id: 10, amount: -649 }]);
+});
+test('donation draft covering two months', () => {
+  const w = draftToWrite(inc({ source: 'donation', memberId: 7, last5: '12345', months: ['2026-12', '2027-01'], amount: 3000 }), refs, null);
+  assert.equal(w.sub?.table, 'fund_donations');
+  assert.deepEqual(w.sub?.row.months, ['2026-12', '2027-01']);
+});
+test('salon income draft allocates remainder to main', () => {
+  const d = inc({ seq: undefined } as Partial<IncomeDraft>);
+  const w = draftToWrite(d, refs, null, 4);
+  const e = buildIncomeWrite({
+    source: 'salon', amount: 800, date: '2026-12-01', method: 'transfer', last5: '', storage: refs.storages[0],
+    allocations: [], months: [], message: '', description: '十月沙龍', refs, seq: 4,
+  });
+  assert.deepEqual(w, e);
+  assert.deepEqual(w.lines, [{ account_id: 1, storage_id: 10, amount: 800 }]);
+});
+test('transfer draft matches buildTransferWrite', () => {
+  const snap = { transaction_id: 1, ord: 1, occurred_on: '2026-12-01', total: 0, main: 0, accounts: {}, storages: { 10: 9999 } } as Snapshot;
+  const w = draftToWrite(trf({ decisionRef: '第3次會議' }), refs, snap, 2);
+  const slots = slotsFrom(snap, refs);
+  const e = buildTransferWrite(slots.find((s) => s.kind === 'storage' && s.id === 10)!, slots.find((s) => s.kind === 'storage' && s.id === 11)!, 500, '2026-12-01', refs, '第3次會議', 2);
+  assert.deepEqual(w, e);
+});
+test('validateDraft accepts a good draft', () => {
+  assert.deepEqual(validateDraft(exp(), refs, today), []);
+  assert.deepEqual(validateDraft(inc(), refs, today), []);
+  assert.deepEqual(validateDraft(trf(), refs, today), []);
+});
+test('validateDraft rejects unknown or inactive ids', () => {
+  const a = validateDraft(inc({ source: 'donation', memberId: 99, months: ['2026-12'] }), refs, today);
+  assert.ok(a.some((e) => e.includes('memberId')));
+  const b = validateDraft(exp({ storageId: 12 }), refs, today);
+  assert.ok(b.some((e) => e.includes('storageId')));
+});
+test('validateDraft rejects future dates and non-positive amounts', () => {
+  assert.ok(validateDraft(exp({ date: '2026-12-10' }), refs, today).some((e) => e.includes('date')));
+  assert.ok(validateDraft(exp({ amount: 0 }), refs, today).some((e) => e.includes('amount')));
+  assert.ok(validateDraft(exp({ amount: 1.5 }), refs, today).some((e) => e.includes('amount')));
+});
+test('validateDraft rejects loan income', () => {
+  const e = validateDraft(inc({ source: 'loan' as unknown as 'salon' }), refs, today);
+  assert.ok(e.some((x) => x.includes('不支援借款')));
+});
+test('expense without storage and advancer is invalid', () => {
+  assert.ok(validateDraft(exp({ storageId: null, advancerId: null }), refs, today).includes('缺少存放或代墊人'));
+});
+test('donation needs member and months; transfer needs distinct ends', () => {
+  const e = validateDraft(inc({ source: 'donation' }), refs, today);
+  assert.ok(e.some((x) => x.includes('memberId')) && e.some((x) => x.includes('months')));
+  const t = validateDraft(trf({ to: { kind: 'storage', id: 10 } }), refs, today);
+  assert.ok(t.some((x) => x.includes('to')));
+});
+test('draftToWrite throws on invalid draft', () => {
+  assert.throws(() => draftToWrite(exp({ amount: 0 }) as Draft, refs, null));
+});
