@@ -31,7 +31,9 @@ export default function IncomeForm({ refs, lastSettledOn, onSaved, draft, source
   refs: Refs; lastSettledOn: string | null; onSaved: (r?: { txId: number; warning: string | null }) => void;
   draft?: IncomeDraft; source?: TxSource;
 }) {
-  const [init] = useState(() => (draft ? incomeFormState(draft) : null)); // 草稿只在 mount 時讀
+  const [init] = useState(() => (draft ? incomeFormState(draft, today()) : null)); // 草稿只在 mount 時讀
+  // 草稿的來源若不在常用 chip 裡（退款、利息、帳外支援），本次掛載期間多顯示一個 chip
+  const [sourceChips] = useState<IncomeSource[]>(() => (init && !SOURCES.includes(init.source) ? [...SOURCES, init.source] : SOURCES));
   const mainAccount = refs.accounts.find((a) => a.kind === 'main');
   const handlers = useMemo(() => refs.handlers.filter((h) => h.active), [refs.handlers]);
   const specials = useMemo(
@@ -141,7 +143,7 @@ export default function IncomeForm({ refs, lastSettledOn, onSaved, draft, source
     <div>
       <SectionLabel>這是什麼錢</SectionLabel>
       <div className="flex flex-wrap gap-2">
-        {SOURCES.map((s) => (
+        {sourceChips.map((s) => (
           <Chip key={s} on={source === s} onClick={() => setSource(s)}>{SOURCE_CHIP[s] ?? INCOME_SOURCE_LABEL[s]}</Chip>
         ))}
       </div>

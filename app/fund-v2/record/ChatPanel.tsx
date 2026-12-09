@@ -24,8 +24,10 @@ const first = <T,>(x: T | T[] | null | undefined): T | undefined => (Array.isArr
 /** page 用：草稿在表單中存檔後，把該卡標成已寫入（同一筆不可再從對話寫入）。 */
 export interface ChatPanelHandle { markFormSaved(draftId: string, txId: number, warning: string | null): void }
 
-export default function ChatPanel({ refs, snapshot, onSaved, onEdit, ref }: {
-  refs: Refs; snapshot: Snapshot | null; onSaved: () => void; onEdit: (d: Draft) => void; ref?: Ref<ChatPanelHandle>;
+export default function ChatPanel({ refs, snapshot, onSaved, onEdit, editingId, ref }: {
+  refs: Refs; snapshot: Snapshot | null; onSaved: () => void; onEdit: (d: Draft) => void;
+  editingId: string | null; // 正在表單中編輯的草稿：鎖住它的寫入／編輯，直到表單存檔或離開
+  ref?: Ref<ChatPanelHandle>;
 }) {
   const [history, setHistory] = useState<unknown[]>([]); // 伺服器回傳的 messages，原封不動送回
   const [bubbles, setBubbles] = useState<Bubble[]>([]);
@@ -71,8 +73,8 @@ export default function ChatPanel({ refs, snapshot, onSaved, onEdit, ref }: {
     return { transactionId: x.transactionId, date: p.occurred_on, vendor: p.vendor, amount: p.amount, reason: x.reason };
   });
   const unwritten = drafts.filter((d) => isOpen(cards[d.id]));
-  const writable = useMemo(() => drafts.filter((d) => isOpen(cards[d.id]) && !errorsOf(d).length).map((d) => d.id),
-    [drafts, cards, errorsOf]);
+  const writable = useMemo(() => drafts.filter((d) => isOpen(cards[d.id]) && !errorsOf(d).length && d.id !== editingId).map((d) => d.id),
+    [drafts, cards, errorsOf, editingId]);
 
   const pickImages = async (files: FileList | null) => {
     if (!files?.length) return;
@@ -135,7 +137,7 @@ export default function ChatPanel({ refs, snapshot, onSaved, onEdit, ref }: {
   };
 
   const write = async (ids: string[]) => {
-    const todo = ids.filter((id) => isOpen(cards[id]));
+    const todo = ids.filter((id) => isOpen(cards[id]) && id !== editingId);
     if (writingRef.current || busy || !todo.length) return; // 等 AI 回覆時不寫入，避免回覆覆蓋剛寫入的卡
     writingRef.current = true; setWriting(true);
     try {
@@ -213,8 +215,8 @@ export default function ChatPanel({ refs, snapshot, onSaved, onEdit, ref }: {
             <DraftCard key={d.id} draft={d} refs={refs} snapshot={snapshot} state={cards[d.id] ?? { status: 'draft' }}
               errors={isOpen(cards[d.id]) ? errorsOf(d) : []} dups={isOpen(cards[d.id]) ? dupsOf(d) : []}
               payableTitle={d.kind === 'expense' && d.payableId != null ? payables.find((p) => p.id === d.payableId)?.title ?? null : null}
-              locked={busy || writing} onWrite={() => write([d.id])} onSkip={() => skip(d.id)} onUnlink={() => unlink(d.id)}
-              onEdit={() => { if (!busy && !writingRef.current && isOpen(cards[d.id])) onEdit(d); }} />
+              locked={busy || writing || d.id === editingId} onWrite={() => write([d.id])} onSkip={() => skip(d.id)} onUnlink={() => unlink(d.id)}
+              onEdit={() => { if (!busy && !writingRef.current && d.id !== editingId && isOpen(cards[d.id])) onEdit(d); }} />
           ))}
         </div>
       )}

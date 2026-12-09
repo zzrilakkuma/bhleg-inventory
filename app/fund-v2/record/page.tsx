@@ -1,6 +1,7 @@
 "use client";
 
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase-client';
 import { getRefs, getLatestSnapshot, getPeriods, type Refs, type Snapshot } from '@/lib/fund-v2/api';
 import { useRole } from '@/lib/fund-v2/role';
@@ -31,7 +32,9 @@ export default function RecordPage() {
   const [editing, setEditing] = useState<Draft | null>(null);
   const [formKey, setFormKey] = useState(0);
   const chatRef = useRef<ChatPanelHandle>(null);
-  const editDraft = (d: Draft) => { setEditing(d); setFormKey((k) => k + 1); setMode(d.kind); };
+  const router = useRouter();
+  // 清掉網址殘留的 ?payable（草稿只用自己的應付）
+  const editDraft = (d: Draft) => { router.replace('/fund-v2/record'); setEditing(d); setFormKey((k) => k + 1); setMode(d.kind); };
   const reloadSnap = useCallback(() => {
     getLatestSnapshot(supabase).then(setSnap).catch((e) => setErr(String(e?.message ?? e)));
   }, []);
@@ -76,7 +79,7 @@ export default function RecordPage() {
         {refs && mode === 'transfer' && <TransferForm key={formKey} {...formProps('transfer')} refs={refs} snapshot={snap}
           draft={editing?.kind === 'transfer' ? editing : undefined} />}
         {refs && isAccountant && (mode === 'chat' || chatSeen) && (
-          <div hidden={mode !== 'chat'}><ChatPanel ref={chatRef} refs={refs} snapshot={snap} onSaved={reloadSnap} onEdit={editDraft} /></div>
+          <div hidden={mode !== 'chat'}><ChatPanel ref={chatRef} refs={refs} snapshot={snap} onSaved={reloadSnap} onEdit={editDraft} editingId={editing?.id ?? null} /></div>
         )}
       </div>
     </RoleGate>

@@ -25,7 +25,7 @@ export default function TransferForm({ refs, snapshot, onSaved, draft, source }:
   draft?: TransferDraft; source?: TxSource;
 }) {
   const slots = useMemo(() => slotsFrom(snapshot, refs), [snapshot, refs]);
-  const [init] = useState(() => (draft ? transferFormState(draft) : null)); // 草稿只在 mount 時讀
+  const [init] = useState(() => (draft ? transferFormState(draft, today()) : null)); // 草稿只在 mount 時讀
   const [fromKey, setFromKey] = useState<string | null>(init?.fromKey ?? null);
   const [toKey, setToKey] = useState<string | null>(init?.toKey ?? null);
   const [amount, setAmount] = useState(init?.amount ?? '');
@@ -109,7 +109,12 @@ export default function TransferForm({ refs, snapshot, onSaved, draft, source }:
         </>
       )}
 
-      {draftDate && draftDate !== today() && <p className="text-xs text-gray-500 mt-3">日期：{draftDate.replaceAll('-', '/')}（草稿）</p>}
+      {draftDate && (
+        <>
+          <SectionLabel>日期</SectionLabel>
+          <input type="date" value={draftDate} max={today()} onChange={(e) => setDraftDate(e.target.value || today())} className={inputCls} />
+        </>
+      )}
 
       {error && <p role="alert" className="text-[#FF0055] text-sm mt-3">{error}</p>}
 

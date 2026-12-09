@@ -12,7 +12,7 @@ import { backdateWarning } from '@/lib/fund-v2/ledger';
 import { nextSeq } from '@/lib/fund-v2/seq';
 import { buildExpenseWrite, expenseImpact, guessTags, pendingRecurring, chipPayableId, chipAction, selectableStorages } from '@/lib/fund-v2/expense';
 import type { ExpenseDraft } from '@/lib/fund-ai/draft';
-import { expenseFormState } from '@/lib/fund-ai/prefill';
+import { effectivePayableId, expenseFormState } from '@/lib/fund-ai/prefill';
 import { Chip, SectionLabel } from '../ui';
 import { WaiveSheet, GroupSummarySheet } from './ExpenseSheets';
 
@@ -33,12 +33,14 @@ export default function ExpenseForm({ refs, lastSettledOn, onSaved, draft, sourc
   const router = useRouter();
   const searchPayableId = Number(useSearchParams().get('payable')) || null;
   // 草稿只在 mount 時讀（換草稿由 page 以 key 重新掛載）
-  const [init] = useState(() => (draft ? expenseFormState(draft) : null));
-  // 有對應應付的草稿：當成 ?payable= 走同一套應付流程；任何改網址的動作（存檔、常用 chip）都會放開它
-  const [draftPayableId, setDraftPayableId] = useState<number | null>(draft?.payableId ?? null);
+  const [init] = useState(() => (draft ? expenseFormState(draft, today()) : null));
+  // 從草稿帶入：只用草稿的應付（沒有就是沒有），忽略網址殘留的 ?payable；有的話走同一套 ?payable= 流程。
+  // 任何改網址的動作（存檔、常用 chip）都會放開草稿，回到網址
+  const [fromDraft, setFromDraft] = useState(!!draft);
+  const draftPayableId = draft?.payableId ?? null;
   const keepDraftFields = useRef<number | null>(draft?.payableId ?? null); // 該應付的預填不覆寫草稿欄位
-  const replaceUrl = (url: string) => { setDraftPayableId(null); router.replace(url); };
-  const urlPayableId = draftPayableId ?? searchPayableId;
+  const replaceUrl = (url: string) => { setFromDraft(false); router.replace(url); };
+  const urlPayableId = effectivePayableId(fromDraft, draftPayableId, searchPayableId);
   // 標記失敗後脫離該筆應付；只對失敗的那個 payable id 生效，換新的 ?payable 即恢復
   const [detachedFrom, setDetachedFrom] = useState<number | null>(null);
   const payableId = urlPayableId !== null && detachedFrom === urlPayableId ? null : urlPayableId;
