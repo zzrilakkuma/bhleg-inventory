@@ -277,7 +277,7 @@ export default function ExpenseForm({ refs, lastSettledOn, onSaved, draft, sourc
         {storages.map((s) => <Chip key={s.id} on={from === s.id} onClick={() => setFrom(s.id)}>{s.name}</Chip>)}
       </div>
       <label className="flex items-center gap-3 mt-3 py-2 text-base text-gray-200">
-        <input type="checkbox" checked={advance} onChange={(e) => { setAdvance(e.target.checked); if (!e.target.checked) setAdvancerId(null); }}
+        <input type="checkbox" checked={advance} onChange={(e) => { setAdvance(e.target.checked); setAdvancerId(e.target.checked && advancers.length === 1 ? advancers[0].id : null); }}
           className="w-5 h-5 accent-[#00FF41]" />
         我先墊的，之後在「算」決定要不要請款
       </label>
