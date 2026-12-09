@@ -52,23 +52,31 @@ export async function runTurn(anthropic: Pick<Anthropic, 'beta'>, ctx: Omit<Tool
       tools: TOOL_DEFS,
       messages,
     });
-    messages.push({ role: 'assistant', content: res.content });
+    // 空的 assistant 訊息在下一輪會被 API 拒絕，不放進 history。
+    if (res.content.length) messages.push({ role: 'assistant', content: res.content });
     text = res.content.filter((b): b is Anthropic.Beta.BetaTextBlock => b.type === 'text').map((b) => b.text).join('');
+    const uses = res.content.filter((b): b is Anthropic.Beta.BetaToolUseBlock => b.type === 'tool_use');
 
-    if (res.stop_reason === 'end_turn') break;
-    if (res.stop_reason === 'refusal') { notice = NOTICE_REFUSAL; break; }
-    if (res.stop_reason === 'max_tokens') { notice = NOTICE_TRUNCATED; break; }
-    if (res.stop_reason !== 'tool_use') { notice = NOTICE_OTHER; break; }
+    if (res.stop_reason !== 'tool_use' || !uses.length) {
+      notice = res.stop_reason === 'end_turn' ? null
+        : res.stop_reason === 'refusal' ? NOTICE_REFUSAL
+        : res.stop_reason === 'max_tokens' ? NOTICE_TRUNCATED
+        : NOTICE_OTHER;
+      // 未執行的 tool_use 也要配對 tool_result，否則下一輪 history 會被 API 拒絕。
+      if (uses.length) {
+        messages.push({ role: 'user', content: uses.map((b): Anthropic.Beta.BetaToolResultBlockParam =>
+          ({ type: 'tool_result', tool_use_id: b.id, content: '未執行', is_error: true })) });
+      }
+      break;
+    }
 
     const results: Anthropic.Beta.BetaToolResultBlockParam[] = [];
-    for (const b of res.content) {
-      if (b.type !== 'tool_use') continue;
+    for (const b of uses) {
       const r = await runTool(b.name, b.input, toolCtx);
       results.push({ type: 'tool_result', tool_use_id: b.id, content: r.content, is_error: r.isError });
     }
-    if (!results.length) { notice = NOTICE_OTHER; break; } // stop_reason=tool_use 卻沒有 tool_use 區塊：不送空的 user 訊息
     messages.push({ role: 'user', content: results });
-    if (call >= MAX_CALLS) { notice = NOTICE_TOO_MANY; break; }
+    if (call >= MAX_CALLS) { notice = NOTICE_TOO_MANY; text = ''; break; }
   }
 
   return { messages, text, drafts: [...drafts.values()], notice };

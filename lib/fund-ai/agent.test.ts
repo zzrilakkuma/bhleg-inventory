@@ -180,3 +180,48 @@ test('system prompt lists active refs and rules, no date', () => {
   assert.ok(!s.includes('舊科目'));
   assert.ok(!s.includes('2026-12-09'));
 });
+
+// history 送回 API 前的不變式：沒有空的 assistant 訊息；每個 tool_use 下一則 user 訊息都有對應的 tool_result。
+const assertReplayable = (ms: Anthropic.Beta.BetaMessageParam[]) => {
+  ms.forEach((m, i) => {
+    if (m.role !== 'assistant') return;
+    assert.ok(Array.isArray(m.content) && m.content.length > 0, `assistant message ${i} is empty`);
+    const ids = (m.content as any[]).filter((b) => b.type === 'tool_use').map((b) => b.id);
+    if (!ids.length) return;
+    const next = ms[i + 1];
+    assert.ok(next && next.role === 'user', `tool_use at ${i} has no following user message`);
+    const got = (next.content as any[]).filter((b) => b.type === 'tool_result').map((b) => b.tool_use_id);
+    assert.deepEqual(got, ids);
+  });
+};
+
+test('refusal with empty content leaves replayable history', async () => {
+  const a = fakeAnthropic([msg('refusal', [])]);
+  const r1 = await runTurn(a.client, ctx(), input());
+  assert.deepEqual(r1.messages.map((m) => m.role), ['user']);
+  assertReplayable(r1.messages);
+  const b = fakeAnthropic([msg('end_turn', [{ type: 'text', text: 'ok' }])]);
+  const r2 = await runTurn(b.client, ctx(), input({ history: r1.messages, text: '換個說法' }));
+  assertReplayable(b.calls[0].messages);
+  assertReplayable(r2.messages);
+});
+
+test('max_tokens ending in tool_use stubs the results and leaves replayable history', async () => {
+  const a = fakeAnthropic([msg('max_tokens', [{ type: 'text', text: '查' }, toolUse('t1', 'query_obligations', {})])]);
+  const r1 = await runTurn(a.client, ctx(), input());
+  assert.equal(r1.notice, '回覆太長被截斷，請把問題拆小一點');
+  assert.deepEqual(r1.messages.map((m) => m.role), ['user', 'assistant', 'user']);
+  assert.deepEqual(r1.messages[2].content, [{ type: 'tool_result', tool_use_id: 't1', content: '未執行', is_error: true }]);
+  const b = fakeAnthropic([msg('end_turn', [{ type: 'text', text: 'ok' }])]);
+  const r2 = await runTurn(b.client, ctx(), input({ history: r1.messages, text: '繼續' }));
+  assertReplayable(b.calls[0].messages);
+  assertReplayable(r2.messages);
+});
+
+test('call cap clears text and leaves replayable history', async () => {
+  let k = 0;
+  const { client } = fakeAnthropic(() => msg('tool_use', [{ type: 'text', text: '再查' }, toolUse(`t${k++}`, 'query_obligations', {})]));
+  const r = await runTurn(client, ctx(), input());
+  assert.equal(r.text, '');
+  assertReplayable(r.messages);
+});
