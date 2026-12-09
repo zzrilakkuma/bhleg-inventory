@@ -71,7 +71,8 @@ export default function LedgerList({ rows, refs, isAccountant, hasEarlier, onLoa
                     <span className="text-xs text-gray-500 tabular-nums">{md(dateOf(r))}</span>
                     <span className="min-w-0 text-sm text-white truncate">
                       {s.title}
-                      {r.off_ledger && <span className="ml-2 text-[10px] px-1.5 py-0.5 rounded border border-amber-500/50 text-amber-400 align-middle">帳外</span>}
+                      {r.off_ledger && <span className="ml-2 text-[10px] px-1.5 py-0.5 rounded border border-amber-500/50 text-amber-400 align-middle">
+                        帳外{r.claim_status === 'waived' ? '・放棄請款' : r.claim_status === 'unclaimed' ? '・待請款' : ''}</span>}
                     </span>
                     <span className="text-right min-w-[4.5rem]">
                       {s.amount == null
