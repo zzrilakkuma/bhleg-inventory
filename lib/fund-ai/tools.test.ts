@@ -200,6 +200,14 @@ test('query_donations: past month unpaid computed without today', async () => {
   const oct = JSON.parse((await runTool('query_donations', { month: '2026-10' }, c)).content);
   assert.deepEqual(oct.unpaid, []);
   assert.deepEqual(oct.paid[0].months, ['2026-09', '2026-10']);
-  const nov = JSON.parse((await runTool('query_donations', { month: '2026-08' }, ctx({ fund_donations: [] }))).content);
-  assert.deepEqual(nov.unpaid.map((m: any) => m.name), ['小明']);
+  const aug = JSON.parse((await runTool('query_donations', { month: '2026-08' }, ctx({ fund_donations: [] }))).content);
+  assert.deepEqual(aug.unpaid.map((m: any) => m.name), ['小明']);
+});
+
+test('query_donations: members who left are unpaid only for months up to left_at', async () => {
+  const mk = (id: number, nickname: string, left_at: string) => ({ ...refs.members[0], id, nickname, active: false, left_at });
+  const c = ctx({ fund_donations: [] });
+  c.refs = { ...refs, members: [mk(8, '晚退', '2026-11-10'), mk(9, '早退', '2026-09-30')] } as Refs;
+  const j = JSON.parse((await runTool('query_donations', { month: '2026-10' }, c)).content);
+  assert.deepEqual(j.unpaid.map((m: any) => m.name), ['晚退']);
 });

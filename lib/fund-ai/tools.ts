@@ -204,7 +204,7 @@ async function queryDonations(i: any, c: ToolCtx): Promise<Result> {
   const paid = covering.slice(0, MAX_ROWS)
     .map((d) => ({ memberId: d.member_id, member: name(d.member_id), amount: d.amount, months: d.months, paidOn: d.paid_on }));
   const paidIds = new Set(covering.map((d) => d.member_id));
-  const unpaid = membersInMonth(c.refs.members.filter((m) => m.active), month).filter((m) => !paidIds.has(m.id))
+  const unpaid = membersInMonth(c.refs.members, month).filter((m) => !paidIds.has(m.id))
     .slice(0, MAX_ROWS).map((x) => ({ id: x.id, name: x.nickname }));
   return ok({ month, paid, unpaid });
 }
