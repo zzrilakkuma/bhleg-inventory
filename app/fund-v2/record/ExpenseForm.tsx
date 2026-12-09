@@ -5,12 +5,12 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import toast from 'react-hot-toast';
 import { supabase } from '@/lib/supabase-client';
 import { insertTransaction, type TxSource } from '@/lib/fund-db';
-import { fmtAmount, TAG_GROUP_LABEL, type FundExpense, type FundTag, type FundTemplate } from '@/lib/fund';
+import { fmtAmount, TAG_GROUP_LABEL, type FundAdvancer, type FundExpense, type FundTag, type FundTemplate } from '@/lib/fund';
 import type { Refs } from '@/lib/fund-v2/api';
 import { markPayablePaid } from '@/lib/fund-v2/payable';
 import { backdateWarning } from '@/lib/fund-v2/ledger';
 import { nextSeq } from '@/lib/fund-v2/seq';
-import { buildExpenseWrite, expenseImpact, guessTags, pendingRecurring, chipPayableId, chipAction, selectableStorages } from '@/lib/fund-v2/expense';
+import { buildExpenseWrite, ensureMemberAdvancer, expenseImpact, guessTags, pendingRecurring, chipPayableId, chipAction, selectableStorages } from '@/lib/fund-v2/expense';
 import type { ExpenseDraft } from '@/lib/fund-ai/draft';
 import { effectivePayableId, expenseFormState } from '@/lib/fund-ai/prefill';
 import { Chip, SectionLabel } from '../ui';
@@ -46,6 +46,9 @@ export default function ExpenseForm({ refs, lastSettledOn, onSaved, draft, sourc
   const failedPayables = useRef<Set<number>>(new Set()); // 本頁標記失敗過的應付，chip 不再接上（不隨 ?payable 變動清除）
   const mainAccount = refs.accounts.find((a) => a.kind === 'main') ?? refs.accounts[0];
   const advancers = refs.advancers.filter((a) => a.active);
+  // 「誰墊的」：不屬於成員的墊款人（中央蘭室）在前，其他成員收在展開清單；選到還沒有墊款人資料的成員時，存檔才建立
+  const orgAdvancers = advancers.filter((a) => a.member_id == null);
+  const activeMembers = refs.members.filter((m) => m.active);
 
   const [amount, setAmount] = useState(init?.amount ?? '');
   const [amtTouched, setAmtTouched] = useState(false);
@@ -55,6 +58,8 @@ export default function ExpenseForm({ refs, lastSettledOn, onSaved, draft, sourc
   const [from, setFrom] = useState<number | null>(init?.from ?? null);
   const [advance, setAdvance] = useState(init?.advance ?? false);
   const [advancerId, setAdvancerId] = useState<number | null>(init?.advancerId ?? null);
+  const [advMemberId, setAdvMemberId] = useState<number | null>(null);
+  const [showMembers, setShowMembers] = useState(false);
   const [tags, setTags] = useState<string[]>(init?.tags ?? []);
   const [tagsTouched, setTagsTouched] = useState(init?.tagsTouched ?? false);
   const [voucher, setVoucher] = useState(init?.voucher ?? '');
@@ -174,7 +179,20 @@ export default function ExpenseForm({ refs, lastSettledOn, onSaved, draft, sourc
 
   const amt = Number(amount);
   const storage = from != null ? storages.find((s) => s.id === from) : undefined;
-  const advancer = advance ? advancers.find((a) => a.id === advancerId) : undefined;
+  const memberAdvancer = (memberId: number) => advancers.find((a) => a.member_id === memberId);
+  const pickedMember = advMemberId != null ? activeMembers.find((m) => m.id === advMemberId) : undefined;
+  // id 0 = 成員還沒有墊款人資料，存檔時才建立
+  const advancer = useMemo<FundAdvancer | undefined>(() => (!advance ? undefined
+    : advancerId != null ? advancers.find((a) => a.id === advancerId)
+    : pickedMember ? { id: 0, name: pickedMember.nickname, active: true, sort_order: 0, member_id: pickedMember.id } : undefined),
+  [advance, advancerId, advancers, pickedMember]);
+  const pickAdvancer = (id: number) => { setAdvancerId(id); setAdvMemberId(null); };
+  const pickMember = (memberId: number) => {
+    const a = memberAdvancer(memberId);
+    if (a) pickAdvancer(a.id); else { setAdvancerId(null); setAdvMemberId(memberId); }
+  };
+  const isMemberOn = (memberId: number) =>
+    advMemberId === memberId || (advancerId != null && memberAdvancer(memberId)?.id === advancerId);
   const ready = amt > 0 && vendor.trim() !== '' && !!storage && (!advance || !!advancer) && !!accountId;
 
   const preview = useMemo(() => {
@@ -187,7 +205,7 @@ export default function ExpenseForm({ refs, lastSettledOn, onSaved, draft, sourc
   }, [ready, amt, vendor, description, date, storage, advancer, accountId, tags, voucher, note, refs, mainAccount?.id]);
 
   const reset = () => {
-    setAmount(''); setAmtTouched(false); setVendor(''); setDescription(''); setFrom(null); setAdvance(false); setAdvancerId(null); setTags([]);
+    setAmount(''); setAmtTouched(false); setVendor(''); setDescription(''); setFrom(null); setAdvance(false); setAdvancerId(null); setAdvMemberId(null); setTags([]);
     setTagsTouched(false); setVoucher(''); setNote(''); setDate(today()); setAccountId(mainAccount?.id ?? 0);
   };
 
@@ -199,7 +217,8 @@ export default function ExpenseForm({ refs, lastSettledOn, onSaved, draft, sourc
       if (error) throw error;
       const seq = nextSeq((data ?? []) as { occurred_on: string; seq: number }[], date);
       const w = buildExpenseWrite({
-        amount: amt, vendor: vendor.trim(), description: description.trim(), date, storage, advancer,
+        amount: amt, vendor: vendor.trim(), description: description.trim(), date, storage,
+        advancer: advancer && advancer.id === 0 ? await ensureMemberAdvancer(supabase, advancer) : advancer,
         accountId, tags, voucher: voucher.trim(), note, refs, seq,
       });
       const saved = await insertTransaction(w.tx, w.lines, w.sub, source ?? 'admin');
@@ -277,7 +296,7 @@ export default function ExpenseForm({ refs, lastSettledOn, onSaved, draft, sourc
         {storages.map((s) => <Chip key={s.id} on={from === s.id} onClick={() => setFrom(s.id)}>{s.name}</Chip>)}
       </div>
       <label className="flex items-center gap-3 mt-3 py-2 text-base text-gray-200">
-        <input type="checkbox" checked={advance} onChange={(e) => { setAdvance(e.target.checked); setAdvancerId(e.target.checked && advancers.length === 1 ? advancers[0].id : null); }}
+        <input type="checkbox" checked={advance} onChange={(e) => { setAdvance(e.target.checked); setAdvMemberId(null); setAdvancerId(e.target.checked && orgAdvancers.length === 1 ? orgAdvancers[0].id : null); }}
           className="w-5 h-5 accent-[#00FF41]" />
         我先墊的，之後在「算」決定要不要請款
       </label>
@@ -285,8 +304,18 @@ export default function ExpenseForm({ refs, lastSettledOn, onSaved, draft, sourc
         <div className="mt-2 ml-2 pl-3 border-l-2 border-[#333333]">
           <div className="text-xs text-gray-500 mb-2">誰墊的</div>
           <div className="flex flex-wrap gap-2">
-            {advancers.map((a) => <Chip key={a.id} on={advancerId === a.id} onClick={() => setAdvancerId(a.id)}>{a.name}</Chip>)}
+            {orgAdvancers.map((a) => <Chip key={a.id} on={advancerId === a.id} onClick={() => pickAdvancer(a.id)}>{a.name}</Chip>)}
+            {!showMembers && pickedMember && <Chip on onClick={() => setShowMembers(true)}>{pickedMember.nickname}</Chip>}
+            {!showMembers && !pickedMember && advancer?.member_id != null && <Chip on onClick={() => setShowMembers(true)}>{advancer.name}</Chip>}
           </div>
+          <button type="button" onClick={() => setShowMembers((v) => !v)} className="mt-3 py-2 text-sm text-gray-300">
+            {showMembers ? '▾' : '▸'} 其他成員
+          </button>
+          {showMembers && (
+            <div className="flex flex-wrap gap-2">
+              {activeMembers.map((m) => <Chip key={m.id} on={isMemberOn(m.id)} onClick={() => pickMember(m.id)}>{m.nickname}</Chip>)}
+            </div>
+          )}
           <div className="text-xs text-gray-500 mt-2">先不算進支出。請款時從上面選的存放付出；放棄就永遠不算</div>
         </div>
       )}

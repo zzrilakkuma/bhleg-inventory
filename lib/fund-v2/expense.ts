@@ -2,6 +2,7 @@
 import { buildExpenseTexts, todayISO } from '../fund.ts';
 import type { FundTemplate, FundExpense, FundStorage, FundAdvancer, ClaimStatus } from '../fund.ts';
 import type { NewTransaction, NewLine } from '../fund-db.ts';
+import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Refs } from './api.ts';
 
 /** month = 'YYYY-MM'。recurring 且本月尚無同 vendor 支出的啟用模板 */
@@ -139,4 +140,27 @@ export const chipAction = (
   if (pid !== null) return 'attach';
   if (urlPayableId !== null) return 'detach';
   return 'template';
+};
+
+/**
+ * 成員第一次當墊款人：找這位成員已有的墊款人資料（停用的就重新啟用），沒有才新增。
+ * 傳入的 advancer 只用 name／member_id。
+ */
+export const ensureMemberAdvancer = async (
+  client: SupabaseClient, a: Pick<FundAdvancer, 'name' | 'member_id'>,
+): Promise<FundAdvancer> => {
+  if (a.member_id == null) throw new Error('缺少成員');
+  const found = await client.from('fund_advancers').select('*').eq('member_id', a.member_id).order('id').limit(1);
+  if (found.error) throw new Error(found.error.message);
+  const row = (found.data ?? [])[0] as FundAdvancer | undefined;
+  if (row) {
+    if (row.active) return row;
+    const up = await client.from('fund_advancers').update({ active: true }).eq('id', row.id).select('*').single();
+    if (up.error) throw new Error(up.error.message);
+    return up.data as FundAdvancer;
+  }
+  const ins = await client.from('fund_advancers')
+    .insert({ name: a.name, member_id: a.member_id, active: true, sort_order: 100 }).select('*').single();
+  if (ins.error) throw new Error(ins.error.message);
+  return ins.data as FundAdvancer;
 };
