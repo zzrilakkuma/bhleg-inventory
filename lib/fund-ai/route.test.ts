@@ -66,6 +66,15 @@ test('Anthropic.APIError → 502；其他錯誤也 502', async () => {
     }
   } finally { console.error = origErr; }
 });
+test('Anthropic 400 → 502 並請開新對話', async () => {
+  const origErr = console.error; console.error = () => {};
+  try {
+    const e = new Anthropic.APIError(400, { error: 'x' }, 'bad', new Headers());
+    const res = await handle(req(goodBody), deps({ anthropic: mkAnthropic(async () => { throw e; }) }));
+    assert.equal(res.status, 502);
+    assert.deepEqual(await res.json(), { error: '對話內容有問題，請開新對話' });
+  } finally { console.error = origErr; }
+});
 test('正常 → 200 且呼叫模型一次', async () => {
   let calls = 0;
   const res = await handle(req(goodBody), deps({ anthropic: mkAnthropic(async () => { calls++; return okMsg(); }) }));

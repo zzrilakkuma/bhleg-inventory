@@ -7,6 +7,7 @@ import { insertTransaction, type TxSource } from '@/lib/fund-db';
 import { fmtAmount } from '@/lib/fund';
 import type { Refs, Snapshot } from '@/lib/fund-v2/api';
 import { emergencyDecisionRef, getEmergencies, openEmergency, type Emergency } from '@/lib/fund-v2/emergency';
+import { backdateWarning } from '@/lib/fund-v2/ledger';
 import { nextSeq } from '@/lib/fund-v2/seq';
 import { afterTransfer, buildTransferWrite, slotsFrom, validateTransfer } from '@/lib/fund-v2/transfer';
 import type { TransferDraft } from '@/lib/fund-ai/draft';
@@ -20,8 +21,8 @@ const today = () => {
 const inputCls = 'w-full bg-black border border-[#333333] rounded px-3 py-2 text-white text-base focus:border-[#00FF41] outline-none';
 const keyOf = (s: { kind: string; id: number }) => `${s.kind}:${s.id}`;
 
-export default function TransferForm({ refs, snapshot, onSaved, draft, source }: {
-  refs: Refs; snapshot: Snapshot | null; onSaved: (r?: { txId: number; warning: string | null }) => void;
+export default function TransferForm({ refs, snapshot, lastSettledOn = null, onSaved, draft, source }: {
+  refs: Refs; snapshot: Snapshot | null; lastSettledOn?: string | null; onSaved: (r?: { txId: number; warning: string | null }) => void;
   draft?: TransferDraft; source?: TxSource;
 }) {
   const slots = useMemo(() => slotsFrom(snapshot, refs), [snapshot, refs]);
@@ -113,6 +114,7 @@ export default function TransferForm({ refs, snapshot, onSaved, draft, source }:
         <>
           <SectionLabel>日期</SectionLabel>
           <input type="date" value={draftDate} max={today()} onChange={(e) => setDraftDate(e.target.value || today())} className={inputCls} />
+          {(() => { const w = backdateWarning(draftDate, lastSettledOn); return w ? <p className="text-xs text-yellow-400 mt-1">⚠ {w}</p> : null; })()}
         </>
       )}
 

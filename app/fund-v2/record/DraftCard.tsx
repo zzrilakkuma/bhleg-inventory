@@ -4,7 +4,8 @@ import { fmtAmount, INCOME_SOURCE_LABEL } from '@/lib/fund';
 import type { Refs, Snapshot } from '@/lib/fund-v2/api';
 import { expenseImpact, type ExpenseWrite } from '@/lib/fund-v2/expense';
 import { afterTransfer } from '@/lib/fund-v2/transfer';
-import { draftToWrite, type Draft } from '@/lib/fund-ai/draft';
+import { backdateWarning } from '@/lib/fund-v2/ledger';
+import { draftToWrite, incomeStorage, type Draft } from '@/lib/fund-ai/draft';
 import type { CardState } from '@/lib/fund-ai/cards';
 import { Card } from '../ui';
 
@@ -14,8 +15,8 @@ const KIND_LABEL = { expense: '支出', income: '收入', transfer: '轉帳' } a
 const GUESS = 'text-yellow-400';
 const btn = 'flex-1 py-2 rounded border text-sm disabled:opacity-40';
 
-export default function DraftCard({ draft: d, refs, snapshot, state, errors, dups, payableTitle, locked, onWrite, onSkip, onUnlink, onEdit }: {
-  draft: Draft; refs: Refs; snapshot: Snapshot | null; state: CardState; errors: string[]; dups: DupHint[];
+export default function DraftCard({ draft: d, refs, snapshot, lastSettledOn, state, errors, dups, payableTitle, locked, onWrite, onSkip, onUnlink, onEdit }: {
+  draft: Draft; refs: Refs; snapshot: Snapshot | null; lastSettledOn: string | null; state: CardState; errors: string[]; dups: DupHint[];
   payableTitle: string | null; locked: boolean; onWrite: () => void; onSkip: () => void; onUnlink: () => void; onEdit: () => void;
 }) {
   const g = (...fields: string[]) => (fields.some((f) => d.guessed?.includes(f)) ? GUESS : 'text-gray-300');
@@ -27,7 +28,10 @@ export default function DraftCard({ draft: d, refs, snapshot, state, errors, dup
   const account = (id: number | null) => name(refs.accounts, id, (a) => a.name);
   const slot = (r: { kind: 'storage' | 'account'; id: number }) => (r.kind === 'storage' ? storage(r.id) : account(r.id));
   const open = state.status === 'draft' || state.status === 'failed';
-  const warn = dups.length > 0 || (d.kind === 'expense' && d.payableId != null);
+  const backdate = typeof d.date === 'string' ? backdateWarning(d.date, lastSettledOn) : null;
+  const warn = dups.length > 0 || (d.kind === 'expense' && d.payableId != null) || (open && !!backdate);
+  // 收入卡只顯示會寫入的欄位：成員／付款人／月份／收法／經手人只在奉納寫入（同 buildIncomeWrite）
+  const donation = d.kind === 'income' && d.source === 'donation';
 
   let impact: React.ReactNode = null;
   if (!errors.length) {
@@ -61,7 +65,8 @@ export default function DraftCard({ draft: d, refs, snapshot, state, errors, dup
         <span className="min-w-0 break-words">
           {d.kind === 'expense' && <><span className={g('vendor')}>【{d.vendor}】</span><span className={g('description')}>{d.description}</span></>}
           {d.kind === 'income' && <><span className={g('source')}>{INCOME_SOURCE_LABEL[d.source] ?? d.source}</span>{' '}
-            <span className={g('memberId', 'description')}>{d.memberId != null ? name(refs.members, d.memberId, (m) => m.nickname) : d.description}</span></>}
+            {donation ? <span className={g('memberId')}>{name(refs.members, d.memberId, (m) => m.nickname)}</span>
+              : <span className={g('description')}>{d.description}</span>}</>}
           {d.kind === 'transfer' && <><span className={g('from')}>{slot(d.from)}</span> → <span className={g('to')}>{slot(d.to)}</span></>}
         </span>
         <span className={`font-mono tabular-nums shrink-0 ${d.guessed?.includes('amount') ? GUESS : d.kind === 'income' ? 'text-[#00FF41]' : 'text-white'}`}>
@@ -76,14 +81,18 @@ export default function DraftCard({ draft: d, refs, snapshot, state, errors, dup
             : <div>科目 <span className={g('accountId')}>{account(d.accountId)}</span>　存放 <span className={g('storageId')}>{storage(d.storageId)}</span></div>}
           {d.tags.length > 0 && <div>標籤 <span className={g('tags')}>{d.tags.map((t) => `#${t}`).join(' ')}</span></div>}
           {d.voucher && <div>憑證 <span className={g('voucher')}>{d.voucher}</span></div>}
+          {d.note?.trim() && <div>備註 <span className={g('note')}>{d.note}</span></div>}
         </>}
         {d.kind === 'income' && <>
-          <div>存放 <span className={g('storageId')}>{storage(d.storageId)}</span>　<span className={g('method', 'last5')}>
-            {d.method === 'cash' ? '現金' : `轉帳${d.last5 ? ` 末五碼 ${d.last5}` : ''}`}</span></div>
-          {d.months.length > 0 && <div>月份 <span className={g('months')}>{d.months.join('、')}</span></div>}
+          <div>存放 <span className={g(donation ? 'method' : 'storageId')}>{incomeStorage(d, refs)?.name ?? '—'}</span>
+            {donation && <>　<span className={g('method', 'last5')}>
+              {d.method === 'cash' ? '現金' : `轉帳${d.last5 ? ` 末五碼 ${d.last5}` : ''}`}</span></>}</div>
+          {donation && d.payerId != null && <div>付款人 <span className={g('payerId')}>{name(refs.members, d.payerId, (m) => m.nickname)}</span></div>}
+          {donation && d.months.length > 0 && <div>月份 <span className={g('months')}>{d.months.join('、')}</span></div>}
           {d.allocations.length > 0 && <div>專款 <span className={g('allocations')}>
             {d.allocations.map((a) => `${account(a.accountId)} ${fmtAmount(a.amount)}`).join('、')}</span></div>}
-          {d.handlerId != null && <div>經手 <span className={g('handlerId')}>{name(refs.handlers, d.handlerId, (h) => h.name)}</span></div>}
+          {donation && d.method === 'cash' && d.handlerId != null && <div>經手 <span className={g('handlerId')}>{name(refs.handlers, d.handlerId, (h) => h.name)}</span></div>}
+          {d.message?.trim() && <div>留言 <span className={g('message')}>{d.message}</span></div>}
         </>}
         {d.kind === 'transfer' && d.decisionRef && <div>依據 <span className={g('decisionRef')}>{d.decisionRef}</span></div>}
         {d.notes && <div className="text-gray-400">{d.notes}</div>}
@@ -93,6 +102,7 @@ export default function DraftCard({ draft: d, refs, snapshot, state, errors, dup
       {errors.length > 0 && (
         <ul role="alert" className="mt-2 text-sm text-[#FF0055] list-disc pl-5">{errors.map((e) => <li key={e}>{e}</li>)}</ul>
       )}
+      {open && backdate && <p className="mt-1 text-sm text-yellow-400">⚠ {backdate}</p>}
       {dups.map((x) => (
         <p key={x.transactionId} className="mt-1 text-sm text-yellow-400">
           ⚠ {x.reason === 'voucher' ? `同憑證號碼已有一筆（#${x.transactionId}）`

@@ -76,10 +76,10 @@ export default function RecordPage() {
           draft={editing?.kind === 'expense' ? editing : undefined} /></Suspense>}
         {refs && mode === 'income' && <IncomeForm key={formKey} {...formProps('income')} refs={refs} lastSettledOn={lastSettledOn}
           draft={editing?.kind === 'income' ? editing : undefined} />}
-        {refs && mode === 'transfer' && <TransferForm key={formKey} {...formProps('transfer')} refs={refs} snapshot={snap}
+        {refs && mode === 'transfer' && <TransferForm key={formKey} {...formProps('transfer')} refs={refs} snapshot={snap} lastSettledOn={lastSettledOn}
           draft={editing?.kind === 'transfer' ? editing : undefined} />}
         {refs && isAccountant && (mode === 'chat' || chatSeen) && (
-          <div hidden={mode !== 'chat'}><ChatPanel ref={chatRef} refs={refs} snapshot={snap} onSaved={reloadSnap} onEdit={editDraft} editingId={editing?.id ?? null} /></div>
+          <div hidden={mode !== 'chat'}><ChatPanel ref={chatRef} refs={refs} snapshot={snap} lastSettledOn={lastSettledOn} onSaved={reloadSnap} onEdit={editDraft} editingId={editing?.id ?? null} /></div>
         )}
       </div>
     </RoleGate>

@@ -42,3 +42,19 @@ export function taipeiNow(d: Date): { today: string; weekday: string } {
   const idx = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(get('weekday'));
   return { today: `${get('year')}-${get('month')}-${get('day')}`, weekday: `星期${WEEKDAYS[idx]}` };
 }
+
+export const ERR_TIMEOUT = 'AI 回覆逾時，請再試一次或把問題拆小一點';
+export const ERR_NETWORK = '連線失敗，請再試一次';
+
+/** 對話 API 非 2xx 的錯誤文字：伺服器給的 JSON error 優先；平台逾時的非 JSON 504 → 逾時提示。 */
+export function responseErrorText(status: number, body: { error?: unknown } | null): string {
+  if (body && typeof body.error === 'string' && body.error) return body.error;
+  if (status === 504) return ERR_TIMEOUT;
+  return `伺服器錯誤（${status}）`;
+}
+
+/** fetch 例外的錯誤文字：網路失敗（TypeError）→ 連線失敗。 */
+export function fetchErrorText(e: unknown): string {
+  if (e instanceof TypeError || !(e instanceof Error) || !e.message) return ERR_NETWORK;
+  return e.message;
+}

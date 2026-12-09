@@ -11,7 +11,7 @@ import {
   isOpenCard as isOpen, mergeDrafts, nextCardState, writeDrafts, writeOneDraft, WARN_PAYABLE_GONE, type CardState, type WriteDeps,
 } from '@/lib/fund-ai/cards';
 import { compressImage } from '@/lib/fund-ai/image';
-import { LIMITS, ERR_TOO_LONG, ERR_TOO_MANY_IMAGES, taipeiNow } from '@/lib/fund-ai/limits';
+import { LIMITS, ERR_TOO_LONG, ERR_TOO_MANY_IMAGES, taipeiNow, responseErrorText, fetchErrorText } from '@/lib/fund-ai/limits';
 import DraftCard, { type DupHint } from './DraftCard';
 
 type TxPart = { occurred_on: string; amount: number };
@@ -24,8 +24,8 @@ const first = <T,>(x: T | T[] | null | undefined): T | undefined => (Array.isArr
 /** page 用：草稿在表單中存檔後，把該卡標成已寫入（同一筆不可再從對話寫入）。 */
 export interface ChatPanelHandle { markFormSaved(draftId: string, txId: number, warning: string | null): void }
 
-export default function ChatPanel({ refs, snapshot, onSaved, onEdit, editingId, ref }: {
-  refs: Refs; snapshot: Snapshot | null; onSaved: () => void; onEdit: (d: Draft) => void;
+export default function ChatPanel({ refs, snapshot, lastSettledOn, onSaved, onEdit, editingId, ref }: {
+  refs: Refs; snapshot: Snapshot | null; lastSettledOn: string | null; onSaved: () => void; onEdit: (d: Draft) => void;
   editingId: string | null; // 正在表單中編輯的草稿：鎖住它的寫入／編輯，直到表單存檔或離開
   ref?: Ref<ChatPanelHandle>;
 }) {
@@ -104,8 +104,8 @@ export default function ChatPanel({ refs, snapshot, onSaved, onEdit, editingId, 
     setBusy(true); setErr(null);
     try {
       const res = await fetch('/api/fund-assistant', { method: 'POST', headers: { 'content-type': 'application/json' }, body });
-      const r = await res.json().catch(() => ({ error: `伺服器錯誤（${res.status}）` }));
-      if (!res.ok) { setErr(r.error ?? `伺服器錯誤（${res.status}）`); return; }
+      const r = await res.json().catch(() => null); // 平台逾時（504）等回應不是 JSON
+      if (!res.ok || !r) { setErr(responseErrorText(res.status, r)); return; }
       // 等回覆期間草稿與卡片都鎖住，這裡的 drafts／cards 仍是最新的
       const m = mergeDrafts(drafts, cards, (r.drafts ?? []) as Draft[]);
       setDrafts(m.drafts); setCards(m.cards);
@@ -115,7 +115,7 @@ export default function ChatPanel({ refs, snapshot, onSaved, onEdit, editingId, 
       setHistory(r.messages ?? []);
       setText(''); setImages([]);
     } catch (e) {
-      setErr(e instanceof Error ? e.message : '連線失敗');
+      setErr(fetchErrorText(e));
     } finally { setBusy(false); }
   };
 
@@ -212,7 +212,7 @@ export default function ChatPanel({ refs, snapshot, onSaved, onEdit, editingId, 
             )}
           </div>
           {drafts.map((d) => (
-            <DraftCard key={d.id} draft={d} refs={refs} snapshot={snapshot} state={cards[d.id] ?? { status: 'draft' }}
+            <DraftCard key={d.id} draft={d} refs={refs} snapshot={snapshot} lastSettledOn={lastSettledOn} state={cards[d.id] ?? { status: 'draft' }}
               errors={isOpen(cards[d.id]) ? errorsOf(d) : []} dups={isOpen(cards[d.id]) ? dupsOf(d) : []}
               payableTitle={d.kind === 'expense' && d.payableId != null ? payables.find((p) => p.id === d.payableId)?.title ?? null : null}
               locked={busy || writing || d.id === editingId} onWrite={() => write([d.id])} onSkip={() => skip(d.id)} onUnlink={() => unlink(d.id)}

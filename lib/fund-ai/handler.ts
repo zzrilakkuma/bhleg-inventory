@@ -1,6 +1,6 @@
 // POST /api/fund-assistant 的邏輯；與 route.ts 分開，因為 Next route 檔不能有額外 export，
 // 且測試不可載入 next/headers。只用 anon key + 使用者 cookie 的 client，不用 service role。
-import type Anthropic from '@anthropic-ai/sdk';
+import Anthropic from '@anthropic-ai/sdk';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { getRefs } from '../fund-v2/api.ts';
 import { runTurn } from './agent.ts';
@@ -53,6 +53,8 @@ export async function handle(req: Request, deps: HandlerDeps): Promise<Response>
     return json(result);
   } catch (e) {
     console.error('fund-assistant failed:', e instanceof Error ? `${e.name} ${(e as { status?: number }).status ?? ''}` : 'unknown');
+    // 400：送出的對話本身有問題（例如歷史訊息格式壞掉），重試無用，請使用者開新對話
+    if (e instanceof Anthropic.APIError && e.status === 400) return json({ error: '對話內容有問題，請開新對話' }, 502);
     return json({ error: 'AI 暫時無法回應，請稍後再試' }, 502);
   }
 }

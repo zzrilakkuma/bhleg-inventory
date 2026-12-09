@@ -17,17 +17,19 @@ const refs = {
 } as unknown as Refs;
 
 // 假 client：任何鏈式呼叫都回自己，await 時回該表的固定資料。
-const fakeClient = (tables: Record<string, unknown[]>, error?: string) => ({
+const fakeClient = (tables: Record<string, unknown[]>, error?: string, log?: string[]) => ({
   from(table: string) {
     let win: [number, number] | null = null;
+    const calls: string[] = [];
     const q: any = new Proxy({}, {
       get: (_t, prop) => {
         if (prop === 'then') return (f: (v: unknown) => unknown) => {
+          log?.push(`${table}:${calls.join('.')}`);
           const all = tables[table] ?? [];
           return Promise.resolve(error ? { data: null, error: { message: error } } : { data: win ? all.slice(win[0], win[1] + 1) : all, error: null }).then(f);
         };
         if (prop === 'range') return (a: number, b: number) => { win = [a, b]; return q; };
-        return () => q;
+        return (...args: unknown[]) => { calls.push(`${String(prop)}(${JSON.stringify(args)})`); return q; };
       },
     });
     return q;
@@ -152,6 +154,17 @@ test('find_similar returns ids and names, clamps limit', async () => {
   assert.equal(j[0].storageId, 10);
   assert.equal(j[0].advancerId, 3);
   assert.equal(j[0].amount, 100);
+});
+
+test('find_similar / check_duplicates order newest first before the row limit', async () => {
+  const log: string[] = [];
+  const c: ToolCtx = { ...ctx(), supabase: fakeClient({ fund_expenses: [expRow(9, 649, '全聯')], fund_payables: [] }, undefined, log) as never };
+  await runTool('find_similar', { vendor: '全聯', keyword: '', memberId: null, limit: 5 }, c);
+  await runTool('propose_entries', { entries: [validExpense({ voucher: 'AB123' })] }, c);
+  await runTool('check_duplicates', { draftId: 'e1' }, c);
+  const exp = log.filter((l) => l.startsWith('fund_expenses:'));
+  assert.equal(exp.length, 3);
+  for (const l of exp) assert.match(l, /order\(\["transaction_id",\{"ascending":false\}\]\)\.limit/);
 });
 
 test('check_duplicates: finds vendor-amount duplicate; unknown draft errors', async () => {

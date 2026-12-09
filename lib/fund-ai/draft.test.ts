@@ -16,6 +16,7 @@ const refs = {
     { id: 10, name: '郵局', active: true, sort_order: 1 },
     { id: 11, name: '現金', active: true, sort_order: 2 },
     { id: 12, name: '舊戶', active: false, sort_order: 3 },
+    { id: 13, name: '現金（廚房）', active: true, sort_order: 4 },
   ],
   members: [{ id: 7, nickname: '小明', real_name: null, role: '巢穴人', default_last5: '12345', active: true, sort_order: 1, joined_at: null, left_at: null, exit_note: null, user_id: null }],
   handlers: [{ id: 2, name: '阿美', active: true, sort_order: 1 }],
@@ -136,4 +137,43 @@ test('validateDraft: income source enum membership', () => {
   assert.deepEqual(validateDraft(inc({ source: 'event' }), refs, today), []);
   assert.ok(validateDraft(inc({ source: 'income' as never }), refs, today).includes('source：不支援的收入來源'));
   assert.ok(validateDraft(inc({ source: 'loan' as never }), refs, today).includes('source 不支援借款'));
+});
+
+// I-1：草稿驗證與表單一致
+test('expense: reserve account, storage outside the account, blank vendor are rejected', () => {
+  assert.ok(validateDraft(exp({ accountId: 6 }), refs, today).some((e) => e.startsWith('accountId')));
+  assert.ok(validateDraft(exp({ storageId: 13 }), refs, today).some((e) => e.startsWith('storageId')));
+  assert.deepEqual(validateDraft(exp({ accountId: 5, storageId: 13 }), refs, today), []);
+  assert.ok(validateDraft(exp({ vendor: '  ' }), refs, today).some((e) => e.startsWith('vendor')));
+});
+test('expense advance: accountId not required, written to main', () => {
+  const d = exp({ storageId: null, advancerId: 3, accountId: 999 });
+  assert.deepEqual(validateDraft(d, refs, today), []);
+  assert.doesNotThrow(() => draftToWrite(d, refs, null));
+  assert.deepEqual(validateDraft(exp({ storageId: null, advancerId: 3, accountId: 6 }), refs, today), []);
+});
+test('income: non-donation storage must be 郵局／現金', () => {
+  assert.ok(validateDraft(inc({ storageId: 13 }), refs, today).some((e) => e.startsWith('storageId')));
+  assert.deepEqual(validateDraft(inc({ storageId: 11 }), refs, today), []);
+});
+test('donation: storage derived from method; cash needs handler', () => {
+  const base = { source: 'donation' as const, memberId: 7, months: ['2026-12'], amount: 1000 };
+  const t = draftToWrite(inc({ ...base, method: 'transfer', storageId: 11 }), refs, null);
+  assert.deepEqual(t.lines.map((l) => l.storage_id), [10]);
+  const c = draftToWrite(inc({ ...base, method: 'cash', handlerId: 2, storageId: 999 }), refs, null);
+  assert.deepEqual(c.lines.map((l) => l.storage_id), [11]);
+  assert.ok(validateDraft(inc({ ...base, method: 'cash', handlerId: null }), refs, today).some((e) => e.startsWith('handlerId')));
+});
+test('income allocations: group/special only, positive, within amount', () => {
+  assert.deepEqual(validateDraft(inc({ allocations: [{ accountId: 5, amount: 300 }] }), refs, today), []);
+  assert.ok(validateDraft(inc({ allocations: [{ accountId: 1, amount: 300 }] }), refs, today).some((e) => e.startsWith('allocations[0].accountId')));
+  assert.ok(validateDraft(inc({ allocations: [{ accountId: 6, amount: 300 }] }), refs, today).some((e) => e.startsWith('allocations[0].accountId')));
+  assert.ok(validateDraft(inc({ allocations: [{ accountId: 5, amount: 0 }] }), refs, today).some((e) => e.startsWith('allocations[0].amount')));
+  assert.ok(validateDraft(inc({ allocations: [{ accountId: 5, amount: -5 }] }), refs, today).some((e) => e.startsWith('allocations[0].amount')));
+  assert.ok(validateDraft(inc({ allocations: [{ accountId: 5, amount: 900 }] }), refs, today).some((e) => e.startsWith('allocations')));
+});
+test('months entries must be YYYY-MM', () => {
+  const d = inc({ source: 'donation', memberId: 7, months: ['2026-1'] });
+  assert.ok(validateDraft(d, refs, today).some((e) => e.startsWith('months')));
+  assert.ok(validateDraft(inc({ source: 'donation', memberId: 7, months: [202612 as unknown as string] }), refs, today).some((e) => e.startsWith('months')));
 });

@@ -106,12 +106,13 @@ const flatten = (r: any) => {
 };
 
 // ---- 各工具 ----
+// 有列數上限的查詢一律先依 transaction_id 由新到舊排序，超過上限時保留最新的帳。
 async function findSimilar(i: any, c: ToolCtx): Promise<Result> {
   const vendor = esc(String(i.vendor ?? '')), keyword = esc(String(i.keyword ?? ''));
   if (!vendor && !keyword) return bad('vendor 與 keyword 至少填一個');
   const limit = Math.min(10, Math.max(1, Math.trunc(Number(i.limit)) || 5));
   const conds = [vendor && `vendor.ilike.%${vendor}%`, keyword && `description.ilike.%${keyword}%`, keyword && `vendor.ilike.%${keyword}%`].filter(Boolean);
-  const data = (await rows(c.supabase.from('fund_expenses').select(EXP_SELECT).or(conds.join(',')).limit(PAGE))).map(flatten);
+  const data = (await rows(c.supabase.from('fund_expenses').select(EXP_SELECT).or(conds.join(',')).order('transaction_id', { ascending: false }).limit(PAGE))).map(flatten);
   const memberAdv = i.memberId == null ? [] : c.refs.advancers.filter((a) => a.member_id === i.memberId).map((a) => a.id);
   const rank = (r: ReturnType<typeof flatten>) => (r.advancerId != null && memberAdv.includes(r.advancerId) ? 0 : 1);
   data.sort((a, b) => rank(a) - rank(b) || b.date.localeCompare(a.date) || b.transactionId - a.transactionId);
@@ -127,8 +128,9 @@ async function checkDuplicates(i: any, c: ToolCtx): Promise<Result> {
   if (!d) return bad(`找不到草稿 ${i.draftId}`);
   if (d.kind !== 'expense') return ok({ duplicates: [], payable: null });
   const byDate = await rows(c.supabase.from('fund_expenses').select(EXP_SELECT)
-    .gte('fund_transactions.occurred_on', shiftDay(d.date, -3)).lte('fund_transactions.occurred_on', shiftDay(d.date, 3)).limit(PAGE));
-  const byVoucher = d.voucher.trim() ? await rows(c.supabase.from('fund_expenses').select(EXP_SELECT).eq('voucher_no', d.voucher.trim()).limit(MAX_ROWS)) : [];
+    .gte('fund_transactions.occurred_on', shiftDay(d.date, -3)).lte('fund_transactions.occurred_on', shiftDay(d.date, 3))
+    .order('transaction_id', { ascending: false }).limit(PAGE));
+  const byVoucher = d.voucher.trim() ? await rows(c.supabase.from('fund_expenses').select(EXP_SELECT).eq('voucher_no', d.voucher.trim()).order('transaction_id', { ascending: false }).limit(MAX_ROWS)) : [];
   const seen = new Set<number>();
   const past: PastExpense[] = [];
   for (const r of [...byDate, ...byVoucher].map(flatten)) {
