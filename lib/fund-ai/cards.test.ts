@@ -167,3 +167,16 @@ test('mergeDrafts：失敗的卡被改過才回到待寫入', () => {
   assert.deepEqual(r.cards.a, { status: 'draft' });
   assert.deepEqual(r.cards.b, { status: 'failed', error: 'y' });
 });
+
+test('nextCardState：draft／failed 收到 formSaved → written（表單已寫入，帶 txId 與提示）', () => {
+  assert.deepEqual(nextCardState(draft, 'formSaved', { txId: 5 }), { status: 'written', txId: 5, warning: null });
+  assert.deepEqual(nextCardState({ status: 'failed', error: 'x' }, 'formSaved', { txId: 6, warning: 'w' }),
+    { status: 'written', txId: 6, warning: 'w' });
+});
+
+test('nextCardState：written／skipped／writing 收到 formSaved 不變', () => {
+  assert.equal(nextCardState(written, 'formSaved', { txId: 1 }), written);
+  const skipped: CardState = { status: 'skipped' };
+  assert.equal(nextCardState(skipped, 'formSaved', { txId: 1 }), skipped);
+  assert.equal(nextCardState(writing, 'formSaved', { txId: 1 }), writing);
+});

@@ -4,13 +4,15 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import toast from 'react-hot-toast';
 import { supabase } from '@/lib/supabase-client';
-import { insertTransaction } from '@/lib/fund-db';
+import { insertTransaction, type TxSource } from '@/lib/fund-db';
 import { fmtAmount, TAG_GROUP_LABEL, type FundExpense, type FundTag, type FundTemplate } from '@/lib/fund';
 import type { Refs } from '@/lib/fund-v2/api';
 import { markPayablePaid } from '@/lib/fund-v2/payable';
 import { backdateWarning } from '@/lib/fund-v2/ledger';
 import { nextSeq } from '@/lib/fund-v2/seq';
 import { buildExpenseWrite, expenseImpact, guessTags, pendingRecurring, chipPayableId, chipAction, selectableStorages } from '@/lib/fund-v2/expense';
+import type { ExpenseDraft } from '@/lib/fund-ai/draft';
+import { expenseFormState } from '@/lib/fund-ai/prefill';
 import { Chip, SectionLabel } from '../ui';
 import { WaiveSheet, GroupSummarySheet } from './ExpenseSheets';
 
@@ -23,9 +25,20 @@ const ADVANCE = 'advance';
 
 type RecentExpense = FundExpense;
 
-export default function ExpenseForm({ refs, lastSettledOn, onSaved }: { refs: Refs; lastSettledOn: string | null; onSaved: () => void }) {
+export type FormSaved = { txId: number; warning: string | null };
+
+export default function ExpenseForm({ refs, lastSettledOn, onSaved, draft, source }: {
+  refs: Refs; lastSettledOn: string | null; onSaved: (r?: FormSaved) => void; draft?: ExpenseDraft; source?: TxSource;
+}) {
   const router = useRouter();
-  const urlPayableId = Number(useSearchParams().get('payable')) || null;
+  const searchPayableId = Number(useSearchParams().get('payable')) || null;
+  // 草稿只在 mount 時讀（換草稿由 page 以 key 重新掛載）
+  const [init] = useState(() => (draft ? expenseFormState(draft) : null));
+  // 有對應應付的草稿：當成 ?payable= 走同一套應付流程；任何改網址的動作（存檔、常用 chip）都會放開它
+  const [draftPayableId, setDraftPayableId] = useState<number | null>(draft?.payableId ?? null);
+  const keepDraftFields = useRef<number | null>(draft?.payableId ?? null); // 該應付的預填不覆寫草稿欄位
+  const replaceUrl = (url: string) => { setDraftPayableId(null); router.replace(url); };
+  const urlPayableId = draftPayableId ?? searchPayableId;
   // 標記失敗後脫離該筆應付；只對失敗的那個 payable id 生效，換新的 ?payable 即恢復
   const [detachedFrom, setDetachedFrom] = useState<number | null>(null);
   const payableId = urlPayableId !== null && detachedFrom === urlPayableId ? null : urlPayableId;
@@ -33,22 +46,23 @@ export default function ExpenseForm({ refs, lastSettledOn, onSaved }: { refs: Re
   const mainAccount = refs.accounts.find((a) => a.kind === 'main') ?? refs.accounts[0];
   const advancers = refs.advancers.filter((a) => a.active);
 
-  const [amount, setAmount] = useState('');
+  const [amount, setAmount] = useState(init?.amount ?? '');
   const [amtTouched, setAmtTouched] = useState(false);
-  const [vendor, setVendor] = useState('');
-  const [description, setDescription] = useState('');
-  const [from, setFrom] = useState<number | typeof ADVANCE | null>(null); // storage id 或 先墊付
-  const [advancerId, setAdvancerId] = useState<number | null>(null);
-  const [tags, setTags] = useState<string[]>([]);
-  const [tagsTouched, setTagsTouched] = useState(false);
-  const [voucher, setVoucher] = useState('');
-  const [note, setNote] = useState('');
-  const [date, setDate] = useState(today());
-  const [accountId, setAccountId] = useState<number>(mainAccount?.id ?? 0);
+  const [vendor, setVendor] = useState(init?.vendor ?? '');
+  const [description, setDescription] = useState(init?.description ?? '');
+  // storage id 或 先墊付（prefill 的 'advance' 即 ADVANCE）
+  const [from, setFrom] = useState<number | typeof ADVANCE | null>(init ? (init.from === 'advance' ? ADVANCE : init.from) : null);
+  const [advancerId, setAdvancerId] = useState<number | null>(init?.advancerId ?? null);
+  const [tags, setTags] = useState<string[]>(init?.tags ?? []);
+  const [tagsTouched, setTagsTouched] = useState(init?.tagsTouched ?? false);
+  const [voucher, setVoucher] = useState(init?.voucher ?? '');
+  const [note, setNote] = useState(init?.note ?? '');
+  const [date, setDate] = useState(init?.date ?? today());
+  const [accountId, setAccountId] = useState<number>(init?.accountId ?? mainAccount?.id ?? 0);
   const storages = useMemo(
     () => selectableStorages(refs.storages, refs.accounts.find((a) => a.id === accountId)),
     [refs.storages, refs.accounts, accountId]);
-  const [more, setMore] = useState(false);
+  const [more, setMore] = useState(init?.more ?? false);
   const [busy, setBusy] = useState(false);
   const [waiveOpen, setWaiveOpen] = useState(false);
   const [groupOpen, setGroupOpen] = useState(false);
@@ -114,6 +128,7 @@ export default function ExpenseForm({ refs, lastSettledOn, onSaved }: { refs: Re
       if (p.status !== 'open') { toast.error('這筆應付已處理'); return; }
       const t = p.template_id != null ? refs.templates.find((x) => x.id === p.template_id) : undefined;
       setPayableTitle({ id: p.id, title: p.title ?? t?.name ?? `#${p.id}` });
+      if (keepDraftFields.current === p.id) { keepDraftFields.current = null; return; } // 草稿已預填，不覆寫
       const v = p.vendor ?? t?.vendor ?? '';
       setVendor(v); setAmount(String(Math.round(Number(p.amount))));
       setDescription((t?.description ?? p.title ?? '').replace(/N月/g, `${Number(today().slice(5, 7))}月`));
@@ -186,23 +201,23 @@ export default function ExpenseForm({ refs, lastSettledOn, onSaved }: { refs: Re
         amount: amt, vendor: vendor.trim(), description: description.trim(), date, storage, advancer,
         accountId, tags, voucher: voucher.trim(), note, refs, seq,
       });
-      const saved = await insertTransaction(w.tx, w.lines, w.sub);
+      const saved = await insertTransaction(w.tx, w.lines, w.sub, source ?? 'admin');
       if (payableId) {
         const r = await markPayablePaid(supabase, payableId, saved.id);
         if (!r.ok) {
           setDetachedFrom(payableId);
           failedPayables.current.add(payableId);
           setPayErr(`已記帳（交易 #${saved.id}），但應付 #${payableId} 沒有標記為已付：${r.reason}。請到應付頁手動處理，勿重複記帳。`);
-          router.replace('/fund-v2/record'); // 避免重新整理後以空白表單再次觸發標記
-          reset(); onSaved(); loadLists();
+          replaceUrl('/fund-v2/record'); // 避免重新整理後以空白表單再次觸發標記
+          reset(); onSaved({ txId: saved.id, warning: `支出已寫入，但應付未標記：${r.reason}` }); loadLists();
           return;
         }
         setOpenPayables((ps) => ps.filter((x) => x.id !== payableId));
-        router.replace('/fund-v2/record');
+        replaceUrl('/fund-v2/record');
       }
       setPayErr(null);
       toast.success('已記下');
-      reset(); onSaved(); loadLists();
+      reset(); onSaved({ txId: saved.id, warning: null }); loadLists();
     } catch (e: any) {
       toast.error(e?.message ?? '寫入失敗');
     } finally { setBusy(false); }
@@ -231,8 +246,8 @@ export default function ExpenseForm({ refs, lastSettledOn, onSaved }: { refs: Re
                 const act = chipAction(pid, payableId, urlPayableId);
                 if (act === 'noop') return; // 已接著這筆應付：不以範本預設覆寫其預填
                 applyTemplate(t); // 先套範本（含出款科目／墊款人），再由 ?payable 預填覆寫 vendor／金額／說明／標籤
-                if (act === 'attach') router.replace(`/fund-v2/record?payable=${pid}`);
-                else if (act === 'detach') router.replace('/fund-v2/record'); // 這個範本沒有應付：放開網址上的別筆，免得存檔標錯
+                if (act === 'attach') replaceUrl(`/fund-v2/record?payable=${pid}`);
+                else if (act === 'detach') replaceUrl('/fund-v2/record'); // 這個範本沒有應付：放開網址上的別筆，免得存檔標錯
               }}>
                 {t.name}{t.default_amount != null ? ` ${fmtAmount(Number(t.default_amount))}` : ''}
               </Chip>

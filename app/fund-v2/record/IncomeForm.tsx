@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
 import { supabase } from '@/lib/supabase-client';
-import { insertTransaction } from '@/lib/fund-db';
+import { insertTransaction, type TxSource } from '@/lib/fund-db';
 import {
   fmtAmount, INCOME_SOURCE_LABEL, memberDisplayName, recentMonths,
   monthLabel, type IncomeSource,
@@ -15,6 +15,8 @@ import { inMonth } from '@/lib/fund-v2/membership';
 import { nextSeq } from '@/lib/fund-v2/seq';
 import { selectableStorages } from '@/lib/fund-v2/expense';
 import { allocationLines, buildIncomeWrite, monthlyCapWarning } from '@/lib/fund-v2/income';
+import type { IncomeDraft } from '@/lib/fund-ai/draft';
+import { incomeFormState } from '@/lib/fund-ai/prefill';
 import { Chip, SectionLabel } from '../ui';
 
 const today = () => {
@@ -25,7 +27,11 @@ const inputCls = 'w-full bg-black border border-[#333333] rounded px-3 py-2 text
 const SOURCES: IncomeSource[] = ['donation', 'salon', 'event', 'kitchen', 'reinject', 'loan', 'other'];
 const SOURCE_CHIP: Partial<Record<IncomeSource, string>> = { reinject: '回注' };
 
-export default function IncomeForm({ refs, lastSettledOn, onSaved }: { refs: Refs; lastSettledOn: string | null; onSaved: () => void }) {
+export default function IncomeForm({ refs, lastSettledOn, onSaved, draft, source: txSource }: {
+  refs: Refs; lastSettledOn: string | null; onSaved: (r?: { txId: number; warning: string | null }) => void;
+  draft?: IncomeDraft; source?: TxSource;
+}) {
+  const [init] = useState(() => (draft ? incomeFormState(draft) : null)); // 草稿只在 mount 時讀
   const mainAccount = refs.accounts.find((a) => a.kind === 'main');
   const handlers = useMemo(() => refs.handlers.filter((h) => h.active), [refs.handlers]);
   const specials = useMemo(
@@ -37,22 +43,22 @@ export default function IncomeForm({ refs, lastSettledOn, onSaved }: { refs: Ref
   const curMonth = today().slice(0, 7);
   const monthOptions = useMemo(() => recentMonths(3), []);
 
-  const [source, setSource] = useState<IncomeSource>('donation');
-  const [memberId, setMemberId] = useState<number | null>(null);
-  const [amount, setAmount] = useState('');
+  const [source, setSource] = useState<IncomeSource>(init?.source ?? 'donation');
+  const [memberId, setMemberId] = useState<number | null>(init?.memberId ?? null);
+  const [amount, setAmount] = useState(init?.amount ?? '');
   const [amtTouched, setAmtTouched] = useState(false);
-  const [method, setMethod] = useState<'transfer' | 'cash'>('transfer');
-  const [last5, setLast5] = useState('');
-  const [handlerId, setHandlerId] = useState<number | null>(null);
-  const [description, setDescription] = useState('');
-  const [storageId, setStorageId] = useState<number | null>(null);
-  const [alloc, setAlloc] = useState<Record<number, string>>({});
-  const [allocOpen, setAllocOpen] = useState(false);
-  const [more, setMore] = useState(false);
-  const [months, setMonths] = useState<string[]>([curMonth]);
-  const [payerId, setPayerId] = useState<number | null>(null);
-  const [message, setMessage] = useState('');
-  const [date, setDate] = useState(today());
+  const [method, setMethod] = useState<'transfer' | 'cash'>(init?.method ?? 'transfer');
+  const [last5, setLast5] = useState(init?.last5 ?? '');
+  const [handlerId, setHandlerId] = useState<number | null>(init?.handlerId ?? null);
+  const [description, setDescription] = useState(init?.description ?? '');
+  const [storageId, setStorageId] = useState<number | null>(init?.storageId ?? null);
+  const [alloc, setAlloc] = useState<Record<number, string>>(init?.alloc ?? {});
+  const [allocOpen, setAllocOpen] = useState(init?.allocOpen ?? false);
+  const [more, setMore] = useState(init?.more ?? false);
+  const [months, setMonths] = useState<string[]>(init?.months ?? [curMonth]);
+  const [payerId, setPayerId] = useState<number | null>(init?.payerId ?? null);
+  const [message, setMessage] = useState(init?.message ?? '');
+  const [date, setDate] = useState(init?.date ?? today());
   const [busy, setBusy] = useState(false);
   const [existing, setExisting] = useState<{ member_id: number; months: string[]; amount: number }[]>([]);
   // 已提前告知退出、退出月尚未結束的成員仍在籍（inMonth），要能記他們的奉納
@@ -118,9 +124,9 @@ export default function IncomeForm({ refs, lastSettledOn, onSaved }: { refs: Ref
         method, last5: last5.trim(), handler, storage, allocations, months: isDonation ? months : [],
         message, description: description.trim(), refs, seq,
       });
-      await insertTransaction(w.tx, w.lines, w.sub);
+      const saved = await insertTransaction(w.tx, w.lines, w.sub, txSource ?? 'admin');
       toast.success('已記下');
-      reset(); onSaved(); loadExisting();
+      reset(); onSaved({ txId: saved.id, warning: null }); loadExisting();
     } catch (e: any) {
       toast.error(e?.message ?? '寫入失敗');
     } finally { setBusy(false); }

@@ -10,15 +10,16 @@ export type CardState =
   | { status: 'written'; txId: number; warning: string | null }
   | { status: 'failed'; error: string } | { status: 'skipped' };
 
-/** 已寫入／已略過是終點；寫入中只接受 ok／fail（防連點）。 */
+/** 已寫入／已略過是終點；寫入中只接受 ok／fail（防連點）。formSaved：在表單中編輯後已由表單寫入。 */
 export function nextCardState(
-  s: CardState, ev: 'write' | 'ok' | 'fail' | 'skip', payload?: { txId?: number; error?: string; warning?: string | null },
+  s: CardState, ev: 'write' | 'ok' | 'fail' | 'skip' | 'formSaved', payload?: { txId?: number; error?: string; warning?: string | null },
 ): CardState {
   switch (s.status) {
     case 'draft':
     case 'failed':
       if (ev === 'write') return { status: 'writing' };
       if (ev === 'skip') return { status: 'skipped' };
+      if (ev === 'formSaved') return { status: 'written', txId: payload?.txId ?? 0, warning: payload?.warning ?? null };
       return s;
     case 'writing':
       if (ev === 'ok') return { status: 'written', txId: payload?.txId ?? 0, warning: payload?.warning ?? null };

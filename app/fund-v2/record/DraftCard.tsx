@@ -14,9 +14,9 @@ const KIND_LABEL = { expense: '支出', income: '收入', transfer: '轉帳' } a
 const GUESS = 'text-yellow-400';
 const btn = 'flex-1 py-2 rounded border text-sm disabled:opacity-40';
 
-export default function DraftCard({ draft: d, refs, snapshot, state, errors, dups, payableTitle, locked, onWrite, onSkip, onUnlink }: {
+export default function DraftCard({ draft: d, refs, snapshot, state, errors, dups, payableTitle, locked, onWrite, onSkip, onUnlink, onEdit }: {
   draft: Draft; refs: Refs; snapshot: Snapshot | null; state: CardState; errors: string[]; dups: DupHint[];
-  payableTitle: string | null; locked: boolean; onWrite: () => void; onSkip: () => void; onUnlink: () => void;
+  payableTitle: string | null; locked: boolean; onWrite: () => void; onSkip: () => void; onUnlink: () => void; onEdit: () => void;
 }) {
   const g = (...fields: string[]) => (fields.some((f) => d.guessed?.includes(f)) ? GUESS : 'text-gray-300');
   const name = <T extends { id: number }>(list: T[], id: number | null | undefined, key: (x: T) => string) => {
@@ -119,6 +119,7 @@ export default function DraftCard({ draft: d, refs, snapshot, state, errors, dup
               {state.status === 'writing' ? '寫入中...' : state.status === 'failed' ? '重試寫入' : '寫入'}
             </button>
           )}
+          <button type="button" onClick={onEdit} disabled={locked || state.status === 'writing'} className={`${btn} border-[#333333] text-gray-300`}>在表單中編輯</button>
           <button type="button" onClick={onSkip} disabled={locked || state.status === 'writing'} className={`${btn} border-[#333333] text-gray-400`}>略過</button>
         </div>
       )}

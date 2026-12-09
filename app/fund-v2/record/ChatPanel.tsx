@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from 'react';
 import { supabase } from '@/lib/supabase-client';
 import { insertTransaction } from '@/lib/fund-db';
 import { getLatestSnapshot, getOpenPayables, type Refs, type Snapshot } from '@/lib/fund-v2/api';
@@ -21,7 +21,12 @@ type Bubble = { role: 'user' | 'assistant'; text: string; images?: string[]; not
 const inputCls = 'w-full bg-black border border-[#333333] rounded px-3 py-2 text-white text-base focus:border-[#00FF41] outline-none';
 const first = <T,>(x: T | T[] | null | undefined): T | undefined => (Array.isArray(x) ? x[0] : x ?? undefined);
 
-export default function ChatPanel({ refs, snapshot, onSaved }: { refs: Refs; snapshot: Snapshot | null; onSaved: () => void }) {
+/** page 用：草稿在表單中存檔後，把該卡標成已寫入（同一筆不可再從對話寫入）。 */
+export interface ChatPanelHandle { markFormSaved(draftId: string, txId: number, warning: string | null): void }
+
+export default function ChatPanel({ refs, snapshot, onSaved, onEdit, ref }: {
+  refs: Refs; snapshot: Snapshot | null; onSaved: () => void; onEdit: (d: Draft) => void; ref?: Ref<ChatPanelHandle>;
+}) {
   const [history, setHistory] = useState<unknown[]>([]); // 伺服器回傳的 messages，原封不動送回
   const [bubbles, setBubbles] = useState<Bubble[]>([]);
   const [drafts, setDrafts] = useState<Draft[]>([]);
@@ -145,6 +150,13 @@ export default function ChatPanel({ refs, snapshot, onSaved }: { refs: Refs; sna
     }
   };
 
+  useImperativeHandle(ref, () => ({
+    markFormSaved: (id, txId, warning) => {
+      setCards((c) => ({ ...c, [id]: nextCardState(c[id] ?? { status: 'draft' }, 'formSaved', { txId, warning }) }));
+      loadPayables(); loadPast();
+    },
+  }), [loadPayables, loadPast]);
+
   const skip = (id: string) => setCards((c) => ({ ...c, [id]: nextCardState(c[id] ?? { status: 'draft' }, 'skip') }));
   const unlink = (id: string) => setDrafts((ds) => ds.map((d) => (d.id === id && d.kind === 'expense' ? { ...d, payableId: null } : d)));
 
@@ -201,7 +213,8 @@ export default function ChatPanel({ refs, snapshot, onSaved }: { refs: Refs; sna
             <DraftCard key={d.id} draft={d} refs={refs} snapshot={snapshot} state={cards[d.id] ?? { status: 'draft' }}
               errors={isOpen(cards[d.id]) ? errorsOf(d) : []} dups={isOpen(cards[d.id]) ? dupsOf(d) : []}
               payableTitle={d.kind === 'expense' && d.payableId != null ? payables.find((p) => p.id === d.payableId)?.title ?? null : null}
-              locked={busy || writing} onWrite={() => write([d.id])} onSkip={() => skip(d.id)} onUnlink={() => unlink(d.id)} />
+              locked={busy || writing} onWrite={() => write([d.id])} onSkip={() => skip(d.id)} onUnlink={() => unlink(d.id)}
+              onEdit={() => { if (!busy && !writingRef.current && isOpen(cards[d.id])) onEdit(d); }} />
           ))}
         </div>
       )}
