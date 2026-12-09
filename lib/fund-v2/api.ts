@@ -48,7 +48,7 @@ export interface Snapshot {
   total: number; main: number; accounts: Record<number, number>; storages: Record<number, number>;
 }
 
-const toSnapshot = (r: any): Snapshot => ({
+export const toSnapshot = (r: any): Snapshot => ({
   transaction_id: num(r.transaction_id), ord: num(r.ord), occurred_on: r.occurred_on,
   total: num(r.total), main: num(r.main), accounts: numMap(r.accounts), storages: numMap(r.storages),
 });
