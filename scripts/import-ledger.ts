@@ -124,9 +124,10 @@ async function main() {
     count(s, 'fund_payables'),
     count(s, 'fund_loans', { isNull: 'transaction_id' }),
   ])
-  console.log(`reset: deleting ${txCount} fund_transactions, ${payableCount} fund_payables, ${preLoanCount} pre-ledger fund_loans`)
   try {
     const live = await resetLedger(s, { joinedAt: joinedAt(plan), wipeLiveData: flag('wipe-live-data') })
+    // Counts were taken before deleting; print them only once the lock check has passed.
+    console.log(`reset: deleted ${txCount} fund_transactions, ${payableCount} fund_payables, ${preLoanCount} pre-ledger fund_loans`)
     if (live.payables) console.log(`reset: --wipe-live-data deleted ${live.payables} live fund_payables`)
   } catch (e) {
     if (!(e instanceof LiveDataError)) throw e

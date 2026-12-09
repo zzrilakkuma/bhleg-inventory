@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Plan, PlannedTx } from './plan.ts'
-import { isImportPayable, joinedAt, LiveDataError, remapPlan, resetLedger, resolveLoanRef, verifyImport, writePlan } from './write.ts'
+import { countLiveRows, isImportPayable, joinedAt, LiveDataError, remapPlan, resetLedger, resolveLoanRef, verifyImport, writePlan } from './write.ts'
 
 type Call = { table: string; op: string; rows?: Record<string, unknown>[]; patch?: Record<string, unknown>; filters: [string, unknown][] }
 
@@ -229,4 +229,15 @@ test('resetLedger with only import rows deletes and clears joined_at only where 
     [[['eq.source', 'import'], ['eq.type', 'repayment']], [['eq.source', 'import'], ['eq.type', 'expense_claim']], [['eq.source', 'import']]])
   const upd = calls.filter((c) => c.table === 'fund_members' && c.op === 'update')
   assert.deepEqual(upd.map((c) => [c.patch, c.filters]), [[{ joined_at: null }, [['eq.id', 9], ['eq.joined_at', '2024-11-01']]]])
+})
+
+test('countLiveRows fails closed when the transaction count comes back null', async () => {
+  const q: Record<string, unknown> = {}
+  Object.assign(q, {
+    select: () => q, neq: () => q,
+    then: (res: (v: unknown) => void) => res({ data: [], count: null, error: null }),
+  })
+  const client = { from: () => q } as unknown as SupabaseClient
+  await assert.rejects(countLiveRows(client), /count live fund_transactions/)
+  await assert.rejects(resetLedger(client, { joinedAt: new Map(), wipeLiveData: true }), /count live fund_transactions/)
 })

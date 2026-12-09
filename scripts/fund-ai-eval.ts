@@ -1,5 +1,5 @@
 // AI 記帳助理品質樣本：逐筆把 cases.json 的原文丟給 runTurn（對測試資料庫），比對草稿欄位與匯入的實際記法。
-// 會花 Anthropic API 費用（估計 < US$1，上限 US$2 自動中止）。執行前先徵得使用者同意。
+// 會花 Anthropic API 費用（估計 < US$1；累計超過 US$2 自動中止——在每筆之間檢查，可能多超出一筆的費用）。執行前先徵得使用者同意。
 //
 // 用法：
 //   node --experimental-strip-types --env-file=.env.development.local scripts/fund-ai-eval.ts --list [--photos=DIR]

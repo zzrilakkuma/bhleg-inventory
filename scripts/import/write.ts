@@ -30,8 +30,10 @@ export type LiveCounts ={ transactions: number; payables: number }
 export async function countLiveRows(client: SupabaseClient): Promise<LiveCounts> {
   const tx = await client.from('fund_transactions').select('id', { count: 'exact', head: true }).neq('source', 'import')
   if (tx.error) throw new Error(`count live fund_transactions: ${tx.error.message}`)
+  // Fail closed: an unknown count must never read as "no live rows".
+  if (tx.count == null) throw new Error('count live fund_transactions: no count returned')
   const payables = check('select fund_payables', await client.from('fund_payables').select('id, note, created_by')) as Row[]
-  return { transactions: tx.count ?? 0, payables: payables.filter((p) => !isImportPayable(p as never)).length }
+  return { transactions: tx.count, payables: payables.filter((p) => !isImportPayable(p as never)).length }
 }
 
 export class LiveDataError extends Error {
