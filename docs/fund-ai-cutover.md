@@ -94,6 +94,9 @@ node --env-file=.env.local -e "const u=new URL(process.env.SUPABASE_DB_URL);cons
    ```
    （或在 Supabase SQL Editor 貼上執行，**先確認專案是 `ojdl…`**。）確認：
    `select pg_get_constraintdef(oid) from pg_constraint where conname = 'fund_transactions_source_check';` 含 `'ai'`。
+   同樣方式套用 `supabase/fund/013_claim_storage.sql`（代墊記下請款存放；可重複執行），確認
+   `select column_name from information_schema.columns where table_name='fund_expenses' and column_name='claim_storage_id';` 有一列。
+   若 013 已因單獨上線「之後請款」先套過，再跑一次也無妨。
 2. **Vercel Production 已有 `ANTHROPIC_API_KEY`**：Vercel → Project → Settings → Environment Variables，
    `ANTHROPIC_API_KEY` 勾選 Production（Preview 目前已有，供測試庫使用）。
 3. **Anthropic 後台每月上限 US$5 已設**：console.anthropic.com → Settings → Limits，月上限 US$5。
