@@ -42,7 +42,7 @@ export default function DraftCard({ draft: d, refs, snapshot, lastSettledOn, sta
         const main = refs.accounts.find((a) => a.kind === 'main');
         const rows = afterTransfer(snapshot, ew, refs).filter((r) => r.label !== main?.name);
         const m = expenseImpact(ew, main?.id);
-        impact = ew.tx.off_ledger ? '帳外（先墊付）：零用金不變'
+        impact = ew.tx.off_ledger ? '之後請款：先不算進支出'
           : [...rows.map((r) => `${r.label} ${fmtAmount(r.before)} → ${fmtAmount(r.after)}`),
             m === 0 ? '零用金不變' : `零用金 −${fmtAmount(Math.abs(m))}`].join('；');
       } else {

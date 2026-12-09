@@ -14,7 +14,7 @@ import { buildExpenseWrite, expenseImpact, guessTags, pendingRecurring, chipPaya
 import type { ExpenseDraft } from '@/lib/fund-ai/draft';
 import { effectivePayableId, expenseFormState } from '@/lib/fund-ai/prefill';
 import { Chip, SectionLabel } from '../ui';
-import { WaiveSheet, GroupSummarySheet } from './ExpenseSheets';
+import { GroupSummarySheet } from './ExpenseSheets';
 
 const today = () => {
   const d = new Date();
@@ -66,7 +66,6 @@ export default function ExpenseForm({ refs, lastSettledOn, onSaved, draft, sourc
     [refs.storages, refs.accounts, accountId]);
   const [more, setMore] = useState(init?.more ?? false);
   const [busy, setBusy] = useState(false);
-  const [waiveOpen, setWaiveOpen] = useState(false);
   const [groupOpen, setGroupOpen] = useState(false);
 
   const [recent, setRecent] = useState<RecentExpense[]>([]);
@@ -269,28 +268,32 @@ export default function ExpenseForm({ refs, lastSettledOn, onSaved, draft, sourc
         placeholder="店家或對象" className={inputCls} />
       <datalist id="fund-vendor-list">{suggestions.map((s) => <option key={s} value={s} />)}</datalist>
 
+      <SectionLabel>買了什麼</SectionLabel>
+      <input value={description} onChange={(e) => setDescription(e.target.value)}
+        placeholder="品項說明，例如：衛生紙、洗碗精" className={inputCls} />
+
       <SectionLabel>錢從哪裡出</SectionLabel>
       <div className="flex flex-wrap gap-2">
         {storages.map((s) => <Chip key={s.id} on={from === s.id} onClick={() => { setFrom(s.id); setAdvancerId(null); }}>{s.name}</Chip>)}
-        <Chip on={from === ADVANCE} onClick={() => setFrom(ADVANCE)}>先墊付</Chip>
+        <Chip on={from === ADVANCE} onClick={() => setFrom(ADVANCE)}>之後請款</Chip>
       </div>
+      {from !== ADVANCE && <div className="text-xs text-gray-500 mt-2">自己先付、還沒決定要不要請款的，選「之後請款」</div>}
       {from === ADVANCE && (
         <div className="mt-2 ml-2 pl-3 border-l-2 border-[#333333]">
           <div className="text-xs text-gray-500 mb-2">誰墊的</div>
           <div className="flex flex-wrap gap-2">
             {advancers.map((a) => <Chip key={a.id} on={advancerId === a.id} onClick={() => setAdvancerId(a.id)}>{a.name}</Chip>)}
           </div>
-          <div className="text-xs text-gray-500 mt-2">結算時再請款入帳</div>
+          <div className="text-xs text-gray-500 mt-2">先不算進支出。之後可在「算」請款或放棄</div>
         </div>
       )}
 
-      <button type="button" onClick={() => setMore((m) => !m)} className="text-sm text-gray-500 mt-5">
+      <button type="button" onClick={() => setMore((m) => !m)} aria-expanded={more}
+        className="w-full mt-5 py-3 px-3 rounded border border-[#333333] text-left text-base text-gray-300 hover:border-[#00FF41]">
         {more ? '▾' : '▸'} 更多：標籤、憑證、備註、日期、科目
       </button>
       {more && (
         <div className="mt-2">
-          <SectionLabel>品項說明</SectionLabel>
-          <input value={description} onChange={(e) => setDescription(e.target.value)} className={inputCls} />
           {tagGroups.map(({ g, list }) => (
             <div key={g}>
               <SectionLabel>標籤・{TAG_GROUP_LABEL[g]}</SectionLabel>
@@ -317,7 +320,6 @@ export default function ExpenseForm({ refs, lastSettledOn, onSaved, draft, sourc
             </div>
           )}
           <div className="flex gap-4 mt-5 text-sm">
-            <button type="button" onClick={() => setWaiveOpen(true)} className="text-gray-400 underline underline-offset-4">放棄請款</button>
             <button type="button" onClick={() => setGroupOpen(true)} className="text-gray-400 underline underline-offset-4">小組彙整</button>
           </div>
         </div>
@@ -325,7 +327,7 @@ export default function ExpenseForm({ refs, lastSettledOn, onSaved, draft, sourc
 
       <div className="mt-6 text-sm text-gray-400 min-h-5">
         {preview === null ? '' : from === ADVANCE
-          ? '帳外（先墊付）：0'
+          ? '之後請款：先不算進支出'
           : preview === 0 ? '本筆對不凍結零用金：0' : `本筆對不凍結零用金：−${fmtAmount(Math.abs(preview))}`}
       </div>
       {payableId !== null && payableTitle?.id === payableId && <p className="mt-2 text-xs text-gray-500">存檔後會把應付「{payableTitle.title}」標記為已付</p>}
@@ -334,7 +336,6 @@ export default function ExpenseForm({ refs, lastSettledOn, onSaved, draft, sourc
         {busy ? '寫入中...' : '記下'}
       </button>
 
-      <WaiveSheet open={waiveOpen} onClose={() => setWaiveOpen(false)} refs={refs} onDone={() => { onSaved(); loadLists(); }} />
       <GroupSummarySheet open={groupOpen} onClose={() => setGroupOpen(false)} refs={refs} onDone={onSaved} />
     </div>
   );
