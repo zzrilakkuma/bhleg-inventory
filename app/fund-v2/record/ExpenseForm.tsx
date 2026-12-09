@@ -15,6 +15,8 @@ import type { ExpenseDraft } from '@/lib/fund-ai/draft';
 import { effectivePayableId, expenseFormState } from '@/lib/fund-ai/prefill';
 import { Chip, SectionLabel } from '../ui';
 import { GroupSummarySheet } from './ExpenseSheets';
+import { compressImageBlob } from '@/lib/fund-ai/image';
+import { removeVoucherPhoto, uploadVoucherPhoto, VOUCHER_MAX_BYTES } from '@/lib/fund-v2/voucher-photo';
 
 const today = () => {
   const d = new Date();
@@ -59,6 +61,20 @@ export default function ExpenseForm({ refs, lastSettledOn, onSaved, draft, sourc
   const [advance, setAdvance] = useState(init?.advance ?? false);
   const [advancerId, setAdvancerId] = useState<number | null>(init?.advancerId ?? null);
   const [advMemberId, setAdvMemberId] = useState<number | null>(null);
+  // 憑證照片：選好先壓縮成 JPEG 放在記憶體，按「記下」才上傳
+  const [photo, setPhoto] = useState<{ blob: Blob; url: string } | null>(null);
+  const [photoBusy, setPhotoBusy] = useState(false);
+  const photoInput = useRef<HTMLInputElement>(null);
+  useEffect(() => () => { if (photo) URL.revokeObjectURL(photo.url); }, [photo]);
+  const onPhoto = async (file: File | undefined) => {
+    if (!file) return;
+    setPhotoBusy(true);
+    try {
+      const blob = await compressImageBlob(file, VOUCHER_MAX_BYTES);
+      setPhoto({ blob, url: URL.createObjectURL(blob) });
+    } catch (e) { toast.error(e instanceof Error ? e.message : '照片處理失敗'); }
+    finally { setPhotoBusy(false); if (photoInput.current) photoInput.current.value = ''; }
+  };
   const [showMembers, setShowMembers] = useState(false);
   const [tags, setTags] = useState<string[]>(init?.tags ?? []);
   const [tagsTouched, setTagsTouched] = useState(init?.tagsTouched ?? false);
@@ -205,7 +221,7 @@ export default function ExpenseForm({ refs, lastSettledOn, onSaved, draft, sourc
   }, [ready, amt, vendor, description, date, storage, advancer, accountId, tags, voucher, note, refs, mainAccount?.id]);
 
   const reset = () => {
-    setAmount(''); setAmtTouched(false); setVendor(''); setDescription(''); setFrom(null); setAdvance(false); setAdvancerId(null); setAdvMemberId(null); setTags([]);
+    setAmount(''); setAmtTouched(false); setVendor(''); setDescription(''); setFrom(null); setAdvance(false); setAdvancerId(null); setAdvMemberId(null); setPhoto(null); setTags([]);
     setTagsTouched(false); setVoucher(''); setNote(''); setDate(today()); setAccountId(mainAccount?.id ?? 0);
   };
 
@@ -216,12 +232,19 @@ export default function ExpenseForm({ refs, lastSettledOn, onSaved, draft, sourc
       const { data, error } = await supabase.from('fund_transactions').select('occurred_on, seq').eq('occurred_on', date);
       if (error) throw error;
       const seq = nextSeq((data ?? []) as { occurred_on: string; seq: number }[], date);
-      const w = buildExpenseWrite({
-        amount: amt, vendor: vendor.trim(), description: description.trim(), date, storage,
-        advancer: advancer && advancer.id === 0 ? await ensureMemberAdvancer(supabase, advancer) : advancer,
-        accountId, tags, voucher: voucher.trim(), note, refs, seq,
-      });
-      const saved = await insertTransaction(w.tx, w.lines, w.sub, source ?? 'admin');
+      const adv = advancer && advancer.id === 0 ? await ensureMemberAdvancer(supabase, advancer) : advancer;
+      const photoPath = photo ? await uploadVoucherPhoto(supabase, photo.blob, date) : undefined;
+      let saved: { id: number };
+      try {
+        const w = buildExpenseWrite({
+          amount: amt, vendor: vendor.trim(), description: description.trim(), date, storage, advancer: adv,
+          accountId, tags, voucher: voucher.trim(), note, refs, seq, photoPath,
+        });
+        saved = await insertTransaction(w.tx, w.lines, w.sub, source ?? 'admin');
+      } catch (e) {
+        if (photoPath) await removeVoucherPhoto(supabase, photoPath);
+        throw e;
+      }
       if (payableId) {
         const r = await markPayablePaid(supabase, payableId, saved.id);
         if (!r.ok) {
@@ -335,7 +358,22 @@ export default function ExpenseForm({ refs, lastSettledOn, onSaved, draft, sourc
             </div>
           ))}
           <SectionLabel>憑證（發票號碼等）</SectionLabel>
-          <input value={voucher} onChange={(e) => setVoucher(e.target.value)} className={inputCls} />
+          <div className="flex gap-2">
+            <input value={voucher} onChange={(e) => setVoucher(e.target.value)} placeholder="發票號碼，或拍照" className={inputCls} />
+            <button type="button" onClick={() => photoInput.current?.click()} disabled={photoBusy} aria-label="拍憑證照片"
+              className="shrink-0 px-4 rounded border border-[#333333] text-xl hover:border-[#00FF41] disabled:opacity-40">📷</button>
+            <input ref={photoInput} type="file" accept="image/*" capture="environment" className="hidden"
+              onChange={(e) => onPhoto(e.target.files?.[0])} />
+          </div>
+          {photoBusy && <p className="text-xs text-gray-500 mt-2">處理照片中...</p>}
+          {photo && (
+            <div className="flex items-center gap-3 mt-2">
+              {/* eslint-disable-next-line @next/next/no-img-element -- 本機預覽的 blob URL */}
+              <img src={photo.url} alt="憑證照片預覽" className="w-20 h-20 object-cover rounded border border-[#333333]" />
+              <button type="button" onClick={() => photoInput.current?.click()} className="py-2 text-sm text-gray-300 underline underline-offset-4">重拍</button>
+              <button type="button" onClick={() => setPhoto(null)} className="py-2 text-sm text-gray-400 underline underline-offset-4">移除</button>
+            </div>
+          )}
           <SectionLabel>備註</SectionLabel>
           <textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} className={inputCls} />
           <SectionLabel>日期</SectionLabel>

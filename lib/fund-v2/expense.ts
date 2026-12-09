@@ -27,6 +27,7 @@ export interface ExpenseWrite {
     row: {
       vendor: string; description: string; voucher_no: string; tags: string[];
       advancer_id: number | null; claim_status: ClaimStatus; claim_storage_id: number | null;
+      photo_path?: string;
     };
   };
 }
@@ -34,6 +35,7 @@ export interface ExpenseWrite {
 export const buildExpenseWrite = (i: {
   amount: number; vendor: string; description: string; date: string; storage?: FundStorage;
   advancer?: FundAdvancer; accountId: number; tags: string[]; voucher?: string; note?: string; refs: Refs; seq?: number;
+  photoPath?: string;
 }): ExpenseWrite => {
   // 代墊請款一律入主科目（不凍結零用金）：有 advancer 時忽略傳入的 accountId。
   const mainId = i.refs.accounts.find((a) => a.kind === 'main')?.id;
@@ -58,6 +60,7 @@ export const buildExpenseWrite = (i: {
         vendor: i.vendor, description: i.description, voucher_no: i.voucher ?? '', tags: i.tags,
         advancer_id: i.advancer?.id ?? null, claim_status: offLedger ? 'unclaimed' : 'none',
         claim_storage_id: offLedger ? i.storage?.id ?? null : null,
+        ...(i.photoPath ? { photo_path: i.photoPath } : {}),
       },
     },
   };
