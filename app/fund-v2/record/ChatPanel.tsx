@@ -7,27 +7,31 @@ import { getLatestSnapshot, getOpenPayables, type Refs, type Snapshot } from '@/
 import { markPayablePaid } from '@/lib/fund-v2/payable';
 import { validateDraft, type Draft } from '@/lib/fund-ai/draft';
 import { findDuplicates, type PastExpense } from '@/lib/fund-ai/duplicates';
-import { nextCardState, writeDrafts, writeOneDraft, WARN_PAYABLE_GONE, type CardState, type WriteDeps } from '@/lib/fund-ai/cards';
+import {
+  isOpenCard as isOpen, mergeDrafts, nextCardState, writeDrafts, writeOneDraft, WARN_PAYABLE_GONE, type CardState, type WriteDeps,
+} from '@/lib/fund-ai/cards';
 import { compressImage } from '@/lib/fund-ai/image';
 import { LIMITS, ERR_TOO_LONG, ERR_TOO_MANY_IMAGES, taipeiNow } from '@/lib/fund-ai/limits';
 import DraftCard, { type DupHint } from './DraftCard';
 
 type TxPart = { occurred_on: string; amount: number };
 type Img = { mediaType: 'image/jpeg'; data: string; bytes: number };
-type Bubble = { role: 'user' | 'assistant'; text: string; images?: string[]; notice?: string | null };
+type Bubble = { role: 'user' | 'assistant'; text: string; images?: string[]; notices?: string[] };
 
 const inputCls = 'w-full bg-black border border-[#333333] rounded px-3 py-2 text-white text-base focus:border-[#00FF41] outline-none';
-const isOpen = (s: CardState | undefined) => !s || s.status === 'draft' || s.status === 'failed';
 const first = <T,>(x: T | T[] | null | undefined): T | undefined => (Array.isArray(x) ? x[0] : x ?? undefined);
 
 export default function ChatPanel({ refs, snapshot, onSaved }: { refs: Refs; snapshot: Snapshot | null; onSaved: () => void }) {
   const [history, setHistory] = useState<unknown[]>([]); // 伺服器回傳的 messages，原封不動送回
   const [bubbles, setBubbles] = useState<Bubble[]>([]);
   const [drafts, setDrafts] = useState<Draft[]>([]);
+  const draftsRef = useRef<Draft[]>([]); // 寫入迴圈輪到某筆時讀最新草稿
+  useEffect(() => { draftsRef.current = drafts; }, [drafts]);
   const [cards, setCards] = useState<Record<string, CardState>>({});
   const [text, setText] = useState('');
   const [images, setImages] = useState<Img[]>([]);
   const [busy, setBusy] = useState(false);
+  const [compressing, setCompressing] = useState(false);
   const [writing, setWriting] = useState(false);
   const writingRef = useRef(false);
   const [err, setErr] = useState<string | null>(null);
@@ -69,6 +73,7 @@ export default function ChatPanel({ refs, snapshot, onSaved }: { refs: Refs; sna
     if (!files?.length) return;
     setErr(null);
     if (images.length + files.length > LIMITS.maxImages) { setErr(ERR_TOO_MANY_IMAGES); return; }
+    setCompressing(true);
     try {
       const out: Img[] = [];
       for (const f of Array.from(files)) out.push(await compressImage(f));
@@ -76,15 +81,17 @@ export default function ChatPanel({ refs, snapshot, onSaved }: { refs: Refs; sna
     } catch (e) {
       setErr(e instanceof Error ? e.message : String(e));
     } finally {
+      setCompressing(false);
       if (fileRef.current) fileRef.current.value = '';
     }
   };
 
   const send = async () => {
     const t = text.trim();
-    if (busy || writing || (!t && !images.length)) return;
+    if (busy || writing || compressing || (!t && !images.length)) return;
+    const closedIds = drafts.filter((d) => !isOpen(cards[d.id])).map((d) => d.id);
     const body = JSON.stringify({
-      history, text: t, images: images.map(({ mediaType, data }) => ({ mediaType, data })), drafts: unwritten,
+      history, text: t, images: images.map(({ mediaType, data }) => ({ mediaType, data })), drafts: unwritten, closedIds,
     });
     if (new Blob([body]).size > LIMITS.maxBodyBytes) { setErr(ERR_TOO_LONG); return; }
     setBusy(true); setErr(null);
@@ -92,34 +99,17 @@ export default function ChatPanel({ refs, snapshot, onSaved }: { refs: Refs; sna
       const res = await fetch('/api/fund-assistant', { method: 'POST', headers: { 'content-type': 'application/json' }, body });
       const r = await res.json().catch(() => ({ error: `伺服器錯誤（${res.status}）` }));
       if (!res.ok) { setErr(r.error ?? `伺服器錯誤（${res.status}）`); return; }
+      // 等回覆期間草稿與卡片都鎖住，這裡的 drafts／cards 仍是最新的
+      const m = mergeDrafts(drafts, cards, (r.drafts ?? []) as Draft[]);
+      setDrafts(m.drafts); setCards(m.cards);
       setBubbles((b) => [...b,
         { role: 'user', text: t, images: images.map((i) => `data:image/jpeg;base64,${i.data}`) },
-        { role: 'assistant', text: r.text ?? '', notice: r.notice ?? null }]);
+        { role: 'assistant', text: r.text ?? '', notices: [...(r.notice ? [r.notice] : []), ...m.notices] }]);
       setHistory(r.messages ?? []);
-      mergeDrafts((r.drafts ?? []) as Draft[]);
       setText(''); setImages([]);
     } catch (e) {
       setErr(e instanceof Error ? e.message : '連線失敗');
     } finally { setBusy(false); }
-  };
-
-  // 回傳的是目前完整的未寫入草稿：依 id 就地更新、新的接在後面；已寫入／略過的卡保留不動。
-  const mergeDrafts = (incoming: Draft[]) => {
-    const byId = new Map(incoming.map((d) => [d.id, d]));
-    setDrafts((cur) => {
-      const kept = cur.map((d) => (isOpen(cards[d.id]) && byId.has(d.id) ? byId.get(d.id)! : d));
-      const known = new Set(cur.map((d) => d.id));
-      return [...kept, ...incoming.filter((d) => !known.has(d.id))];
-    });
-    setCards((c) => {
-      const next = { ...c };
-      // 失敗的草稿被改過後回到待寫入
-      for (const d of incoming) {
-        const old = drafts.find((x) => x.id === d.id);
-        if (next[d.id]?.status === 'failed' && JSON.stringify(old) !== JSON.stringify(d)) next[d.id] = { status: 'draft' };
-      }
-      return next;
-    });
   };
 
   const deps: WriteDeps = {
@@ -144,7 +134,7 @@ export default function ChatPanel({ refs, snapshot, onSaved }: { refs: Refs; sna
     if (writingRef.current || busy || !todo.length) return; // 等 AI 回覆時不寫入，避免回覆覆蓋剛寫入的卡
     writingRef.current = true; setWriting(true);
     try {
-      await writeDrafts(todo, { getDraft: (id) => drafts.find((d) => d.id === id)!, write: (d) => writeOneDraft(d, deps) },
+      await writeDrafts(todo, { getDraft: (id) => draftsRef.current.find((d) => d.id === id)!, write: (d) => writeOneDraft(d, deps) },
         (id, s) => {
           setCards((c) => (c[id]?.status === 'written' ? c : { ...c, [id]: s }));
           if (s.status === 'written' && s.warning === WARN_PAYABLE_GONE) unlink(id); // 應付已不是 open：自動取消對應
@@ -191,7 +181,7 @@ export default function ChatPanel({ refs, snapshot, onSaved }: { refs: Refs; sna
                 <div className="flex gap-1 mb-1">{b.images.map((src, j) => <img key={j} src={src} alt="" className="h-16 w-16 object-cover rounded" />)}</div>
               )}
               {b.text}
-              {b.notice && <p className="mt-1 text-yellow-400">{b.notice}</p>}
+              {b.notices?.map((n) => <p key={n} className="mt-1 text-yellow-400">{n}</p>)}
             </div>
           </div>
         ))}
@@ -230,14 +220,14 @@ export default function ChatPanel({ refs, snapshot, onSaved }: { refs: Refs; sna
       )}
       <div className="flex gap-2 items-end">
         <label className={`shrink-0 h-11 w-11 flex items-center justify-center rounded border border-[#333333] text-lg ${
-          busy || images.length >= LIMITS.maxImages ? 'opacity-40 pointer-events-none' : 'cursor-pointer'}`} aria-label="拍照或選照片">
+          busy || compressing || images.length >= LIMITS.maxImages ? 'opacity-40 pointer-events-none' : 'cursor-pointer'}`} aria-label="拍照或選照片">
           📷
           <input ref={fileRef} type="file" accept="image/*" capture="environment" multiple className="hidden"
             onChange={(e) => pickImages(e.target.files)} />
         </label>
         <textarea value={text} onChange={(e) => setText(e.target.value)} rows={2} placeholder="記一筆或問一個問題"
           className={`${inputCls} resize-none`} />
-        <button type="button" onClick={send} disabled={busy || writing || (!text.trim() && !images.length)}
+        <button type="button" onClick={send} disabled={busy || writing || compressing || (!text.trim() && !images.length)}
           className="shrink-0 h-11 px-4 rounded border border-[#00FF41] text-[#00FF41] text-sm disabled:opacity-40">送出</button>
       </div>
     </div>

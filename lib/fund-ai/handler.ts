@@ -29,6 +29,7 @@ export async function handle(req: Request, deps: HandlerDeps): Promise<Response>
   const shapeOk = body && typeof body === 'object' && !Array.isArray(body)
     && (body.text === undefined || typeof body.text === 'string')
     && Array.isArray(body.history ?? []) && Array.isArray(body.drafts ?? []) && Array.isArray(body.images ?? [])
+    && Array.isArray(body.closedIds ?? []) && (body.closedIds ?? []).every((x: unknown) => typeof x === 'string')
     && (body.images ?? []).every((i: any) => i && i.mediaType === 'image/jpeg' && typeof i.data === 'string');
   if (!shapeOk) return json({ error: BAD_FORMAT }, 400);
   if (sizeErr) return json({ error: sizeErr }, 400);
@@ -46,7 +47,7 @@ export async function handle(req: Request, deps: HandlerDeps): Promise<Response>
     const refs = await getRefs(deps.supabase);
     const { today, weekday } = taipeiNow((deps.now ?? (() => new Date()))());
     const input: TurnInput = {
-      history: body.history ?? [], text: body.text ?? '', images: body.images ?? [], drafts: body.drafts ?? [], today, weekday,
+      history: body.history ?? [], text: body.text ?? '', images: body.images ?? [], drafts: body.drafts ?? [], closedIds: body.closedIds ?? [], today, weekday,
     };
     const result = await runTurn(deps.anthropic, { supabase: deps.supabase, refs, today }, input);
     return json(result);

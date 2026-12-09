@@ -102,7 +102,7 @@ export default function DraftCard({ draft: d, refs, snapshot, state, errors, dup
       {d.kind === 'expense' && d.payableId != null && (
         <div className="mt-1 flex items-center justify-between gap-2 text-sm text-yellow-400">
           <span>🔗 對應應付：{payableTitle ?? `#${d.payableId}`}</span>
-          {open && <button type="button" onClick={onUnlink} className="shrink-0 px-2 py-1 rounded border border-[#333333] text-gray-400 text-xs">取消對應</button>}
+          {open && <button type="button" onClick={onUnlink} disabled={locked} className="shrink-0 px-2 py-1 rounded border border-[#333333] text-gray-400 text-xs disabled:opacity-40">取消對應</button>}
         </div>
       )}
 

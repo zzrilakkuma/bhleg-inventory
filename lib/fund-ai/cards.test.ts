@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { nextCardState, writeDrafts, writeOneDraft } from './cards.ts';
+import { mergeDrafts, nextCardState, writeDrafts, writeOneDraft } from './cards.ts';
 import type { CardState, WriteDeps } from './cards.ts';
 import type { Draft, ExpenseDraft } from './draft.ts';
 import type { Refs } from '../fund-v2/api.ts';
@@ -123,4 +123,47 @@ test('writeOneDraft：草稿驗證失敗（未來日期）→ 不寫入、丟錯
   const { d, calls } = deps();
   await assert.rejects(writeOneDraft(exp({ date: '2026-12-10' }), d), /晚於今天/);
   assert.deepEqual(calls, []);
+});
+
+test('writeOneDraft：標記應付丟例外 → 仍算已寫入、warning 帶原因（不會變 failed 而重寫）', async () => {
+  const { d } = deps({ markPaid: async () => { throw new Error('網路斷線'); } });
+  assert.deepEqual(await writeOneDraft(exp({ payableId: 5 }), d), { txId: 77, warning: '支出已寫入，但應付未標記：網路斷線' });
+});
+
+test('writeDrafts：getDraft 在輪到該筆時才讀（可讀到最新草稿）', async () => {
+  const live = new Map<string, Draft>([['a', exp({ id: 'a' })], ['b', exp({ id: 'b', payableId: 5 })]]);
+  const seen: (number | null)[] = [];
+  await writeDrafts(['a', 'b'], {
+    getDraft: (id) => live.get(id)!,
+    async write(dr) {
+      if (dr.id === 'a') live.set('b', exp({ id: 'b', payableId: null })); // 寫第一筆時第二筆被改
+      seen.push((dr as ExpenseDraft).payableId);
+      return { txId: 1, warning: null };
+    },
+  }, () => {});
+  assert.deepEqual(seen, [null, null]);
+});
+
+test('mergeDrafts：新 id 接在後面、開著的同 id 就地替換', () => {
+  const cur = [exp({ id: 'a', amount: 1 }), exp({ id: 'b', amount: 2 })];
+  const r = mergeDrafts(cur, {}, [exp({ id: 'b', amount: 20 }), exp({ id: 'c', amount: 3 })]);
+  assert.deepEqual(r.drafts.map((x) => [x.id, x.amount]), [['a', 1], ['b', 20], ['c', 3]]);
+  assert.deepEqual(r.conflicts, []);
+});
+
+test('mergeDrafts：已寫入／略過的 id 不覆蓋，回報衝突', () => {
+  const cur = [exp({ id: 'a', amount: 1, vendor: '全聯' }), exp({ id: 'b', amount: 2 })];
+  const cards: Record<string, CardState> = { a: { status: 'written', txId: 9, warning: null }, b: { status: 'skipped' } };
+  const r = mergeDrafts(cur, cards, [exp({ id: 'a', amount: 99 }), exp({ id: 'b', amount: 98 })]);
+  assert.deepEqual(r.drafts.map((x) => x.amount), [1, 2]);
+  assert.deepEqual(r.conflicts.map((x) => x.id), ['a', 'b']);
+  assert.deepEqual(r.notices, ['「全聯 1」已寫入，無法再修改', '「全聯 2」已略過，無法再修改']);
+});
+
+test('mergeDrafts：失敗的卡被改過才回到待寫入', () => {
+  const cur = [exp({ id: 'a' }), exp({ id: 'b' })];
+  const cards: Record<string, CardState> = { a: { status: 'failed', error: 'x' }, b: { status: 'failed', error: 'y' } };
+  const r = mergeDrafts(cur, cards, [exp({ id: 'a', amount: 1 }), exp({ id: 'b' })]);
+  assert.deepEqual(r.cards.a, { status: 'draft' });
+  assert.deepEqual(r.cards.b, { status: 'failed', error: 'y' });
 });

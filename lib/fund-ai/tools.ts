@@ -12,7 +12,9 @@ import type { Draft, ExpenseDraft } from './draft.ts';
 import { findDuplicates, matchPayable } from './duplicates.ts';
 import type { PastExpense } from './duplicates.ts';
 
-export interface ToolCtx { supabase: SupabaseClient; refs: Refs; today: string; drafts: Map<string, Draft> }
+export interface ToolCtx { supabase: SupabaseClient; refs: Refs; today: string; drafts: Map<string, Draft>; closedIds: Set<string> }
+
+export const ERR_CLOSED_ID = '此 id 已寫入或略過，請換新的 id；已寫入的帳只能在帳本修改';
 type Result = { content: string; isError: boolean };
 
 const MAX_ROWS = 30;
@@ -262,7 +264,8 @@ async function proposeEntries(i: any, c: ToolCtx): Promise<Result> {
   conv.forEach((x: { draft?: Draft; errors?: string[] }, n: number) => {
     const raw = i.entries[n];
     const id = isObj(raw) && typeof raw.id === 'string' ? raw.id : null;
-    const errors = x.draft ? validateDraft(x.draft, c.refs, c.today, snapshot) : x.errors!;
+    const errors = id !== null && c.closedIds.has(id) ? [ERR_CLOSED_ID]
+      : x.draft ? validateDraft(x.draft, c.refs, c.today, snapshot) : x.errors!;
     if (errors.length || !x.draft) rejected.push({ id, errors });
     else { c.drafts.set(x.draft.id, x.draft); accepted.push(x.draft.id); }
   });

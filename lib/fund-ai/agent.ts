@@ -10,7 +10,7 @@ type MessageParam = Anthropic.Beta.BetaMessageParam;
 
 export interface TurnInput {
   history: MessageParam[]; text: string; images: { mediaType: 'image/jpeg'; data: string }[];
-  today: string; weekday: string; drafts: Draft[];
+  today: string; weekday: string; drafts: Draft[]; closedIds: string[];
 }
 export interface TurnResult { messages: MessageParam[]; text: string; drafts: Draft[]; notice: string | null }
 
@@ -32,9 +32,9 @@ function userMessage(input: TurnInput): MessageParam {
   return { role: 'user', content };
 }
 
-export async function runTurn(anthropic: Pick<Anthropic, 'beta'>, ctx: Omit<ToolCtx, 'drafts'>, input: TurnInput): Promise<TurnResult> {
+export async function runTurn(anthropic: Pick<Anthropic, 'beta'>, ctx: Omit<ToolCtx, 'drafts' | 'closedIds'>, input: TurnInput): Promise<TurnResult> {
   const drafts = new Map<string, Draft>(input.drafts.map((d) => [d.id, d]));
-  const toolCtx: ToolCtx = { ...ctx, drafts };
+  const toolCtx: ToolCtx = { ...ctx, drafts, closedIds: new Set(input.closedIds) };
   const system: Anthropic.Beta.BetaTextBlockParam[] = [{ type: 'text', text: buildSystemPrompt(ctx.refs) }];
   const messages: MessageParam[] = [...input.history, userMessage(input)];
   let text = '';

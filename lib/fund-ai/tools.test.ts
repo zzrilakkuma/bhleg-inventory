@@ -34,7 +34,7 @@ const fakeClient = (tables: Record<string, unknown[]>, error?: string) => ({
   },
 });
 const ctx = (tables: Record<string, unknown[]> = {}, error?: string): ToolCtx =>
-  ({ supabase: fakeClient(tables, error) as never, refs, today: '2026-12-09', drafts: new Map<string, Draft>() });
+  ({ supabase: fakeClient(tables, error) as never, refs, today: '2026-12-09', drafts: new Map<string, Draft>(), closedIds: new Set<string>() });
 
 const expRow = (id: number, amount: number, vendor: string, accountId = 1) => ({
   transaction_id: id, vendor, tags: [], voucher_no: '', description: '',
@@ -210,4 +210,14 @@ test('query_donations: members who left are unpaid only for months up to left_at
   c.refs = { ...refs, members: [mk(8, '晚退', '2026-11-10'), mk(9, '早退', '2026-09-30')] } as Refs;
   const j = JSON.parse((await runTool('query_donations', { month: '2026-10' }, c)).content);
   assert.deepEqual(j.unpaid.map((m: any) => m.name), ['晚退']);
+});
+
+test('propose_entries: id 已寫入或略過 → rejected，不進草稿', async () => {
+  const c = ctx();
+  c.closedIds.add('e1');
+  const r = await runTool('propose_entries', { entries: [validExpense()] }, c);
+  const j = JSON.parse(r.content);
+  assert.deepEqual(j.accepted, []);
+  assert.deepEqual(j.rejected, [{ id: 'e1', errors: ['此 id 已寫入或略過，請換新的 id；已寫入的帳只能在帳本修改'] }]);
+  assert.equal(c.drafts.has('e1'), false);
 });

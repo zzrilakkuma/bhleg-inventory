@@ -50,7 +50,7 @@ const fakeAnthropic = (responses: unknown[] | (() => unknown)) => {
 
 const ctx = () => ({ supabase: fakeSupabase() as never, refs, today: '2026-12-09' });
 const input = (o: Partial<TurnInput> = {}): TurnInput =>
-  ({ history: [], text: '全聯 649 清潔用品', images: [], today: '2026-12-09', weekday: '週三', drafts: [], ...o });
+  ({ history: [], text: '全聯 649 清潔用品', images: [], today: '2026-12-09', weekday: '週三', drafts: [], closedIds: [], ...o });
 
 const entry = {
   kind: 'expense', id: 'e1', date: '2026-12-01', amount: 649, vendor: '全聯', description: '清潔用品',
@@ -174,7 +174,7 @@ test('user message carries images, date and current drafts', async () => {
 
 test('system prompt lists active refs and rules, no date', () => {
   const s = buildSystemPrompt(refs);
-  for (const t of ['不凍結零用金', '郵局', '小明', '王小明', '阿美', '阿傑', '日用', '電費', 'find_similar', 'propose_entries', 'check_duplicates', 'guessed', '繁體中文', '借款', '去年']) {
+  for (const t of ['不凍結零用金', '郵局', '小明', '王小明', '阿美', '阿傑', '日用', '電費', 'find_similar', 'propose_entries', 'check_duplicates', 'guessed', '繁體中文', '借款', '去年', '新的 id', '只能在帳本修改']) {
     assert.ok(s.includes(t), t);
   }
   assert.ok(!s.includes('舊科目'));
@@ -224,4 +224,15 @@ test('call cap clears text and leaves replayable history', async () => {
   const r = await runTurn(client, ctx(), input());
   assert.equal(r.text, '');
   assertReplayable(r.messages);
+});
+
+test('closedIds 傳到 propose_entries：已寫入的 id 被拒', async () => {
+  const { client } = fakeAnthropic([
+    msg('tool_use', [toolUse('t1', 'propose_entries', { entries: [entry] })]),
+    msg('end_turn', [{ type: 'text', text: '好' }]),
+  ]);
+  const r = await runTurn(client, ctx(), input({ closedIds: ['e1'] }));
+  assert.deepEqual(r.drafts, []);
+  const tr = r.messages[2].content as Anthropic.Beta.BetaToolResultBlockParam[];
+  assert.match(String(tr[0].content), /已寫入或略過/);
 });

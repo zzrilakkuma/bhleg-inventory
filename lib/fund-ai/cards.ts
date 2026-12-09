@@ -74,8 +74,48 @@ export async function writeOneDraft(d: Draft, deps: WriteDeps): Promise<{ txId: 
   const seq = nextSeq(await deps.seqRows(d.date), d.date);
   const saved = await deps.insert(draftToWrite(d, deps.refs, snap, seq));
   if (payableId != null) {
-    const r = await deps.markPaid(payableId, saved.id);
-    if (!r.ok) warning = `支出已寫入，但應付未標記：${r.reason}`;
+    // 交易已寫入：標記失敗（含例外）只能變成提示，不可讓這張卡變 failed 而被重寫
+    let reason: string | null;
+    try {
+      const r = await deps.markPaid(payableId, saved.id);
+      reason = r.ok ? null : r.reason;
+    } catch (e) {
+      reason = e instanceof Error ? e.message : String(e);
+    }
+    if (reason !== null) warning = `支出已寫入，但應付未標記：${reason}`;
   }
   return { txId: saved.id, warning };
+}
+
+/** 草稿的一句摘要（衝突提示用）。 */
+export function draftSummary(d: Draft): string {
+  if (d.kind === 'expense') return `${d.vendor} ${d.amount}`;
+  if (d.kind === 'income') return `${d.description || d.source} ${d.amount}`;
+  return `轉帳 ${d.amount}`;
+}
+
+/** 可寫入／可修改的卡：沒有狀態、草稿、失敗。 */
+export const isOpenCard = (s: CardState | undefined): boolean => !s || s.status === 'draft' || s.status === 'failed';
+
+/**
+ * 伺服器回傳的是目前完整的未寫入草稿：開著的同 id 就地替換、新 id 接在後面；
+ * 已寫入／略過（或寫入中）的 id 不覆蓋，回報為衝突。失敗的卡被改過才回到待寫入。
+ */
+export function mergeDrafts(cur: Draft[], cards: Record<string, CardState>, incoming: Draft[]):
+  { drafts: Draft[]; cards: Record<string, CardState>; conflicts: Draft[]; notices: string[] } {
+  const byId = new Map(incoming.map((d) => [d.id, d]));
+  const known = new Map(cur.map((d) => [d.id, d]));
+  const conflicts = incoming.filter((d) => known.has(d.id) && !isOpenCard(cards[d.id]));
+  const nextCards = { ...cards };
+  for (const d of incoming) {
+    const s = nextCards[d.id];
+    if (s?.status === 'failed' && JSON.stringify(known.get(d.id)) !== JSON.stringify(d)) nextCards[d.id] = { status: 'draft' };
+  }
+  return {
+    drafts: [...cur.map((d) => (isOpenCard(cards[d.id]) && byId.has(d.id) ? byId.get(d.id)! : d)),
+      ...incoming.filter((d) => !known.has(d.id))],
+    cards: nextCards,
+    conflicts,
+    notices: conflicts.map((d) => `「${draftSummary(known.get(d.id)!)}」${cards[d.id]?.status === 'skipped' ? '已略過' : '已寫入'}，無法再修改`),
+  };
 }

@@ -20,7 +20,7 @@ const fakeSupabase = (opts: { user?: boolean; accountant?: boolean | 'error' } =
 
 const req = (body: unknown, raw?: string) =>
   new Request('http://x/api/fund-assistant', { method: 'POST', body: raw ?? JSON.stringify(body) });
-const goodBody = { history: [], text: '午餐 100', images: [], drafts: [] };
+const goodBody = { history: [], text: '午餐 100', images: [], drafts: [], closedIds: [] };
 const mkAnthropic = (create: () => Promise<unknown>) => ({ beta: { messages: { create } } }) as any;
 const okMsg = async () => ({ content: [{ type: 'text', text: '好' }], stop_reason: 'end_turn' });
 const deps = (o: Record<string, unknown> = {}) => ({
@@ -96,4 +96,12 @@ test('limiter：401/403 不呼叫，成功時以 user id 呼叫', async () => {
   assert.deepEqual(seen, []);
   assert.equal((await handle(req(goodBody), deps({ limiter }))).status, 200);
   assert.deepEqual(seen, ['u1']);
+});
+
+test('closedIds 不是字串陣列 → 400', async () => {
+  for (const closedIds of ['x', [1], [null]]) {
+    const res = await handle(req({ ...goodBody, closedIds }), deps());
+    assert.equal(res.status, 400);
+    assert.deepEqual(await res.json(), { error: '請求格式錯誤' });
+  }
 });
