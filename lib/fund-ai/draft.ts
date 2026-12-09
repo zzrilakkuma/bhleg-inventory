@@ -77,6 +77,7 @@ export function validateDraft(d: Draft, refs: Refs, today: string, snapshot?: Sn
     } else if (d.kind === 'income') {
       if ((d.source as string) === 'loan') errs.push('source 不支援借款');
       else if (!INCOME_SOURCES.includes(d.source)) errs.push('source：不支援的收入來源');
+      else if (d.source === 'other' && !(typeof d.description === 'string' && d.description.trim())) errs.push('description 「其他」收入要寫是什麼錢');
       if (!incomeStorage(d, refs)) {
         errs.push(d.source === 'donation' ? `storageId 找不到${d.method === 'cash' ? '現金' : '郵局'}存放` : 'storageId 收入只能存到郵局或現金');
       }

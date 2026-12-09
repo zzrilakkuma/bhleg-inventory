@@ -106,7 +106,7 @@ export default function IncomeForm({ refs, lastSettledOn, onSaved, draft, source
   const remainder = amt - allocated;
 
   const sourceOk = isDonation ? !!member && months.length > 0 && (method === 'transfer' || !!handler)
-    : source === 'loan' ? (!!member || description.trim() !== '') : true;
+    : source === 'loan' || source === 'other' ? (source === 'loan' && !!member) || description.trim() !== '' : true;
   const ready = amt > 0 && sourceOk && !!storage && remainder >= 0;
 
   const reset = () => {
@@ -147,6 +147,10 @@ export default function IncomeForm({ refs, lastSettledOn, onSaved, draft, source
           <Chip key={s} on={source === s} onClick={() => setSource(s)}>{SOURCE_CHIP[s] ?? INCOME_SOURCE_LABEL[s]}</Chip>
         ))}
       </div>
+      {source === 'other' && (
+        <input value={description} onChange={(e) => setDescription(e.target.value)} autoFocus
+          placeholder="是什麼錢？例如：二手物義賣" aria-label="其他收入的內容" className={`${inputCls} mt-2`} />
+      )}
 
       {(isDonation || source === 'loan') && (
         <>
@@ -195,8 +199,12 @@ export default function IncomeForm({ refs, lastSettledOn, onSaved, draft, source
         </>
       ) : (
         <>
-          <SectionLabel>說明</SectionLabel>
-          <input value={description} onChange={(e) => setDescription(e.target.value)} className={inputCls} />
+          {source !== 'other' && (
+            <>
+              <SectionLabel>說明</SectionLabel>
+              <input value={description} onChange={(e) => setDescription(e.target.value)} className={inputCls} />
+            </>
+          )}
           <SectionLabel>存放</SectionLabel>
           <div className="flex flex-wrap gap-2">
             {storages.map((s) => <Chip key={s.id} on={storageId === s.id} onClick={() => setStorageId(s.id)}>{s.name}</Chip>)}

@@ -88,6 +88,10 @@ test('validateDraft rejects future dates and non-positive amounts', () => {
   assert.ok(validateDraft(exp({ amount: 0 }), refs, today).some((e) => e.includes('amount')));
   assert.ok(validateDraft(exp({ amount: 1.5 }), refs, today).some((e) => e.includes('amount')));
 });
+test('validateDraft：其他收入要寫是什麼錢（同表單）', () => {
+  assert.ok(validateDraft(inc({ source: 'other', description: ' ' }), refs, today).some((x) => x.includes('是什麼錢')));
+  assert.ok(!validateDraft(inc({ source: 'other', description: '二手義賣' }), refs, today).some((x) => x.includes('是什麼錢')));
+});
 test('validateDraft rejects loan income', () => {
   const e = validateDraft(inc({ source: 'loan' as unknown as 'salon' }), refs, today);
   assert.ok(e.some((x) => x.includes('不支援借款')));
