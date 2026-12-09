@@ -82,8 +82,9 @@ export const config = {
      * - favicon.ico (favicon file)
      * - supabase/functions/ (edge functions)
      * - fund/donate, api/fund/donate (公開奉納表單)
+     * - api/fund-assistant (route 自己回 JSON 401，不要被導向 /login)
      * Feel free to modify this pattern to include more paths.
      */
-    '/((?!_next/static|_next/image|favicon.ico|supabase/functions|api/ping|fund/donate|api/fund/donate).*)',
+    '/((?!_next/static|_next/image|favicon.ico|supabase/functions|api/ping|api/fund-assistant|fund/donate|api/fund/donate).*)',
   ],
 };

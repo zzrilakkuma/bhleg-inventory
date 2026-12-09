@@ -75,3 +75,25 @@ test('正常 → 200 且呼叫模型一次', async () => {
   assert.ok(Array.isArray(j.messages) && Array.isArray(j.drafts) && 'notice' in j);
   assert.equal(calls, 1);
 });
+
+test('大小檢查先於驗證：超大合法 JSON + 無 user → 413，且未呼叫 getUser', async () => {
+  let called = 0;
+  const sb = fakeSupabase({ user: false });
+  sb.auth.getUser = async () => { called++; return { data: { user: null }, error: null }; };
+  const res = await handle(req({ ...goodBody, text: 'a'.repeat(3_600_000) }), deps({ supabase: sb }));
+  assert.equal(res.status, 413);
+  assert.equal(called, 0);
+});
+test('Content-Length 超過上限 → 413，不讀 body', async () => {
+  const r = new Request('http://x/api/fund-assistant', { method: 'POST', body: '{}', headers: { 'content-length': '3600000' } });
+  assert.equal((await handle(r, deps())).status, 413);
+});
+test('limiter：401/403 不呼叫，成功時以 user id 呼叫', async () => {
+  const seen: string[] = [];
+  const limiter = (id: string) => { seen.push(id); return true; };
+  await handle(req(goodBody), deps({ limiter, supabase: fakeSupabase({ user: false }) }));
+  await handle(req(goodBody), deps({ limiter, supabase: fakeSupabase({ accountant: false }) }));
+  assert.deepEqual(seen, []);
+  assert.equal((await handle(req(goodBody), deps({ limiter }))).status, 200);
+  assert.deepEqual(seen, ['u1']);
+});

@@ -5,7 +5,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { getRefs } from '../fund-v2/api.ts';
 import { runTurn } from './agent.ts';
 import type { TurnInput } from './agent.ts';
-import { checkBody, SIZE_ERRORS, taipeiNow, ERR_TOO_LONG } from './limits.ts';
+import { LIMITS, checkBody, SIZE_ERRORS, taipeiNow, ERR_TOO_LONG } from './limits.ts';
 
 export interface HandlerDeps {
   supabase: SupabaseClient;
@@ -18,11 +18,13 @@ const json = (body: unknown, status = 200) => Response.json(body, { status });
 const BAD_FORMAT = '請求格式錯誤';
 
 export async function handle(req: Request, deps: HandlerDeps): Promise<Response> {
-  const raw = await req.text();
-  const rawBytes = new TextEncoder().encode(raw).length;
+  const declared = Number(req.headers.get('content-length'));
+  if (Number.isFinite(declared) && declared > LIMITS.maxBodyBytes) return json({ error: ERR_TOO_LONG }, 413);
+  const bytes = await req.arrayBuffer();
+  if (bytes.byteLength > LIMITS.maxBodyBytes) return json({ error: ERR_TOO_LONG }, 413);
   let body: any;
-  try { body = JSON.parse(raw); } catch { return rawBytes > 3_500_000 ? json({ error: ERR_TOO_LONG }, 413) : json({ error: BAD_FORMAT }, 400); }
-  const sizeErr = checkBody(body, rawBytes);
+  try { body = JSON.parse(new TextDecoder().decode(bytes)); } catch { return json({ error: BAD_FORMAT }, 400); }
+  const sizeErr = checkBody(body, bytes.byteLength);
   if (sizeErr && SIZE_ERRORS.includes(sizeErr)) return json({ error: sizeErr }, 413);
   const shapeOk = body && typeof body === 'object' && !Array.isArray(body)
     && (body.text === undefined || typeof body.text === 'string')
