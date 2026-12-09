@@ -19,10 +19,14 @@ const refs = {
 // 假 client：任何鏈式呼叫都回自己，await 時回該表的固定資料。
 const fakeClient = (tables: Record<string, unknown[]>, error?: string) => ({
   from(table: string) {
+    let win: [number, number] | null = null;
     const q: any = new Proxy({}, {
       get: (_t, prop) => {
-        if (prop === 'then') return (f: (v: unknown) => unknown) =>
-          Promise.resolve(error ? { data: null, error: { message: error } } : { data: tables[table] ?? [], error: null }).then(f);
+        if (prop === 'then') return (f: (v: unknown) => unknown) => {
+          const all = tables[table] ?? [];
+          return Promise.resolve(error ? { data: null, error: { message: error } } : { data: win ? all.slice(win[0], win[1] + 1) : all, error: null }).then(f);
+        };
+        if (prop === 'range') return (a: number, b: number) => { win = [a, b]; return q; };
         return () => q;
       },
     });
@@ -165,4 +169,37 @@ test('query_donations: paid list and unpaid', async () => {
   const j = JSON.parse((await runTool('query_donations', { month: '2026-12' }, c)).content);
   assert.deepEqual(j.paid, []);
   assert.deepEqual(j.unpaid.map((m: any) => m.name), ['小明']);
+});
+
+test('propose_entries: valid non-donation sources accepted, bogus source rejected', async () => {
+  const inc = (id: string, source: string) => validExpense({ kind: 'income', id, source, method: 'cash', storageId: 10, allocations: [], months: [], accountId: null, vendor: null, tags: null });
+  const c = ctx();
+  const r = JSON.parse((await runTool('propose_entries', { entries: ['event', 'inkind', 'kitchen', 'reinject', 'refund', 'interest', 'salon', 'other'].map((s) => inc(s, s)).concat([inc('bad', 'income')]) }, c)).content);
+  assert.equal(r.accepted.length, 8);
+  assert.deepEqual(r.rejected.map((x: any) => x.id), ['bad']);
+  const src = (TOOL_DEFS[6].input_schema as any).properties.entries.items.properties.source.enum;
+  assert.ok(src.includes('event') && !src.includes('loan') && !src.includes('income'));
+});
+
+test('query_totals pages past 1000 rows and counts refund-type income', async () => {
+  const many = Array.from({ length: 2500 }, (_, k) => expRow(k + 1, 2, 'v'));
+  const j = JSON.parse((await runTool('query_totals', { from: '2026-12-01', to: '2026-12-31', kind: 'expense', tag: null, vendor: null, accountId: null }, ctx({ fund_expenses: many }))).content);
+  assert.equal(j.count, 2500);
+  assert.equal(j.total, 5000);
+  const inc = JSON.parse((await runTool('query_totals', { from: '2026-12-01', to: '2026-12-31', kind: 'all', tag: null, vendor: null, accountId: null },
+    ctx({ fund_expenses: [expRow(1, 100, 'x')], fund_transactions: [{ id: 5, type: 'refund', occurred_on: '2026-12-02', title: '退款', amount: 300, fund_lines: [] }] }))).content);
+  assert.equal(inc.income, 300);
+  assert.equal(inc.total, 200);
+  const n = JSON.parse((await runTool('query_totals', { from: '2026-12-01', to: '2026-12-31', kind: 'all', tag: null, vendor: 'x', accountId: null }, ctx({ fund_expenses: [expRow(1, 100, 'x')] }))).content);
+  assert.ok(n.note);
+});
+
+test('query_donations: past month unpaid computed without today', async () => {
+  const don = [{ member_id: 7, months: ['2026-09', '2026-10'], fund_transactions: { amount: 3000, occurred_on: '2026-09-05', stated_on: null } }];
+  const c = ctx({ fund_donations: don });
+  const oct = JSON.parse((await runTool('query_donations', { month: '2026-10' }, c)).content);
+  assert.deepEqual(oct.unpaid, []);
+  assert.deepEqual(oct.paid[0].months, ['2026-09', '2026-10']);
+  const nov = JSON.parse((await runTool('query_donations', { month: '2026-08' }, ctx({ fund_donations: [] }))).content);
+  assert.deepEqual(nov.unpaid.map((m: any) => m.name), ['小明']);
 });

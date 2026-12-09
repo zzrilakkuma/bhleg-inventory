@@ -7,6 +7,9 @@ import { buildIncomeWrite } from '../fund-v2/income.ts';
 import { buildTransferWrite, slotsFrom, validateTransfer } from '../fund-v2/transfer.ts';
 import type { Slot } from '../fund-v2/transfer.ts';
 
+export const INCOME_SOURCES: Exclude<IncomeSource, 'loan'>[] =
+  ['donation', 'salon', 'event', 'kitchen', 'reinject', 'refund', 'interest', 'inkind', 'other'];
+
 export type DraftKind = 'expense' | 'income' | 'transfer';
 export interface ExpenseDraft {
   kind: 'expense'; id: string; date: string; amount: number; vendor: string;
@@ -56,6 +59,7 @@ export function validateDraft(d: Draft, refs: Refs, today: string, snapshot?: Sn
       if (d.tags != null && !Array.isArray(d.tags)) errs.push('tags 須為陣列');
     } else if (d.kind === 'income') {
       if ((d.source as string) === 'loan') errs.push('source 不支援借款');
+      else if (!INCOME_SOURCES.includes(d.source)) errs.push('source：不支援的收入來源');
       need('storageId', !!refs.storages.find((s) => s.id === d.storageId && s.active !== false), '存放');
       if (d.memberId != null) need('memberId', !!refs.members.find((m) => m.id === d.memberId && m.active !== false), '成員');
       if (d.payerId != null) need('payerId', !!refs.members.find((m) => m.id === d.payerId && m.active !== false), '付款人');

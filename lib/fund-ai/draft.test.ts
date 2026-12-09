@@ -131,3 +131,9 @@ test('validateDraft never throws on malformed drafts', () => {
   }
   assert.deepEqual(validateDraft({ kind: 'bogus' } as unknown as Draft, refs, today), ['未知的種類']);
 });
+
+test('validateDraft: income source enum membership', () => {
+  assert.deepEqual(validateDraft(inc({ source: 'event' }), refs, today), []);
+  assert.ok(validateDraft(inc({ source: 'income' as never }), refs, today).includes('source：不支援的收入來源'));
+  assert.ok(validateDraft(inc({ source: 'loan' as never }), refs, today).includes('source 不支援借款'));
+});

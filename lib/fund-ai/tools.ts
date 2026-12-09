@@ -6,9 +6,8 @@ import {
   getUnclaimedExpenses, toSnapshot,
 } from '../fund-v2/api.ts';
 import type { Refs, Snapshot } from '../fund-v2/api.ts';
-import { parseSettings } from '../fund-v2/settings.ts';
-import { unpaidMembers } from '../fund-v2/todo.ts';
-import { validateDraft } from './draft.ts';
+import { membersInMonth } from '../fund-v2/membership.ts';
+import { INCOME_SOURCES, validateDraft } from './draft.ts';
 import type { Draft, ExpenseDraft } from './draft.ts';
 import { findDuplicates, matchPayable } from './duplicates.ts';
 import type { PastExpense } from './duplicates.ts';
@@ -17,7 +16,6 @@ export interface ToolCtx { supabase: SupabaseClient; refs: Refs; today: string; 
 type Result = { content: string; isError: boolean };
 
 const MAX_ROWS = 30;
-const FETCH_CAP = 2000;
 const FKEY = 'fund_transactions!fund_expenses_transaction_id_fkey!inner';
 
 // ---- 工具定義（strict：每個物件 additionalProperties:false、required 列全部欄位、可選值用 nullable）----
@@ -35,7 +33,7 @@ const entryProps: Record<string, unknown> = {
   vendor: S(true), description: S(true), storageId: I(true), advancerId: I(true), accountId: I(true),
   tags: { type: ['array', 'null'], items: { type: 'string' } },
   voucher: S(true), note: S(true), payableId: I(true),
-  source: { type: ['string', 'null'], enum: ['donation', 'salon', 'income', 'refund', 'other', null], description: '僅 income 用' },
+  source: { type: ['string', 'null'], enum: [...INCOME_SOURCES, null], description: '僅 income 用' },
   memberId: I(true), payerId: I(true),
   method: { type: ['string', 'null'], enum: ['transfer', 'cash', null] },
   last5: S(true), handlerId: I(true),
@@ -57,9 +55,9 @@ export const TOOL_DEFS: Anthropic.Beta.BetaTool[] = [
   tool('check_duplicates', '檢查已提案的支出草稿是否與過去的帳重複，並比對可能對應的未付應付。回傳 duplicates 與 payable。',
     { draftId: S() }),
   tool('query_balances', '查某日（null＝最新）最後一筆之後的各科目、各存放位置餘額（名稱＋金額）。', { date: S(true) }),
-  tool('query_totals', '加總一段期間的收入或支出，可依標籤、店家、科目篩選。回傳 total、count 與金額最大的幾筆 top。',
+  tool('query_totals', '加總一段期間的收入（奉納、其他收入、退款／回注）或支出，可依標籤、店家、科目篩選；小組彙整（group_summary）不計入支出。回傳 total、count 與金額最大的幾筆 top。',
     { from: S(), to: S(), kind: { type: 'string', enum: ['expense', 'income', 'all'] }, tag: S(true), vendor: S(true), accountId: I(true) }),
-  tool('query_donations', '查某月（YYYY-MM）已繳奉納名單（成員、金額）與逾期未繳成員。', { month: S() }),
+  tool('query_donations', '查某月（YYYY-MM）已繳奉納名單（成員、金額、該筆涵蓋月份）與該月尚未奉納的成員（不論是否過截止日）。', { month: S() }),
   tool('query_obligations', '查未付應付、借款餘額、代墊未請款（合計與明細）。', {}),
   tool('propose_entries', '提出一筆或多筆記帳草稿（支出／收入／轉帳）。只做檢查並暫存，不會寫入帳本。回傳 accepted 與 rejected（含錯誤，請修正後重新提交）。',
     { entries: { type: 'array', items: obj(entryProps) } }),
@@ -74,6 +72,16 @@ const rows = async (q: PromiseLike<{ data: unknown; error: { message?: string } 
   const { data, error } = await q;
   if (error) throw new Error(error.message ?? String(error));
   return (data ?? []) as any[];
+};
+const PAGE = 1000;
+/** 逐頁取回全部列（PostgREST 單次上限 1000）；build 需回傳新的 query，依穩定欄位排序。 */
+const paged = async (build: () => any, orderCol: string): Promise<any[]> => {
+  const out: any[] = [];
+  for (let from = 0; ; from += PAGE) {
+    const page = await rows(build().order(orderCol).range(from, from + PAGE - 1));
+    out.push(...page);
+    if (page.length < PAGE) return out;
+  }
 };
 const isObj = (x: unknown): x is Record<string, any> => !!x && typeof x === 'object' && !Array.isArray(x);
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -101,7 +109,7 @@ async function findSimilar(i: any, c: ToolCtx): Promise<Result> {
   if (!vendor && !keyword) return bad('vendor 與 keyword 至少填一個');
   const limit = Math.min(10, Math.max(1, Math.trunc(Number(i.limit)) || 5));
   const conds = [vendor && `vendor.ilike.%${vendor}%`, keyword && `description.ilike.%${keyword}%`, keyword && `vendor.ilike.%${keyword}%`].filter(Boolean);
-  const data = (await rows(c.supabase.from('fund_expenses').select(EXP_SELECT).or(conds.join(',')).limit(FETCH_CAP))).map(flatten);
+  const data = (await rows(c.supabase.from('fund_expenses').select(EXP_SELECT).or(conds.join(',')).limit(PAGE))).map(flatten);
   const memberAdv = i.memberId == null ? [] : c.refs.advancers.filter((a) => a.member_id === i.memberId).map((a) => a.id);
   const rank = (r: ReturnType<typeof flatten>) => (r.advancerId != null && memberAdv.includes(r.advancerId) ? 0 : 1);
   data.sort((a, b) => rank(a) - rank(b) || b.date.localeCompare(a.date) || b.transactionId - a.transactionId);
@@ -117,7 +125,7 @@ async function checkDuplicates(i: any, c: ToolCtx): Promise<Result> {
   if (!d) return bad(`找不到草稿 ${i.draftId}`);
   if (d.kind !== 'expense') return ok({ duplicates: [], payable: null });
   const byDate = await rows(c.supabase.from('fund_expenses').select(EXP_SELECT)
-    .gte('fund_transactions.occurred_on', shiftDay(d.date, -3)).lte('fund_transactions.occurred_on', shiftDay(d.date, 3)).limit(FETCH_CAP));
+    .gte('fund_transactions.occurred_on', shiftDay(d.date, -3)).lte('fund_transactions.occurred_on', shiftDay(d.date, 3)).limit(PAGE));
   const byVoucher = d.voucher.trim() ? await rows(c.supabase.from('fund_expenses').select(EXP_SELECT).eq('voucher_no', d.voucher.trim()).limit(MAX_ROWS)) : [];
   const seen = new Set<number>();
   const past: PastExpense[] = [];
@@ -158,8 +166,8 @@ async function queryTotals(i: any, c: ToolCtx): Promise<Result> {
   const accOk = (lines: any[]) => accountId == null || lines.some((l) => num(l.account_id) === accountId);
   const acctName = (lines: any[]) => nameOf(c.refs.accounts, lines[0]?.account_id == null ? null : num(lines[0].account_id));
   if (i.kind !== 'income') {
-    const r = await rows(c.supabase.from('fund_expenses').select(EXP_SELECT)
-      .gte('fund_transactions.occurred_on', from).lte('fund_transactions.occurred_on', to).limit(FETCH_CAP));
+    const r = await paged(() => c.supabase.from('fund_expenses').select(EXP_SELECT)
+      .gte('fund_transactions.occurred_on', from).lte('fund_transactions.occurred_on', to), 'transaction_id');
     for (const x of r.map(flatten)) {
       if (x.date < from || x.date > to) continue;
       if (tag && !x.tags.includes(tag)) continue;
@@ -169,8 +177,8 @@ async function queryTotals(i: any, c: ToolCtx): Promise<Result> {
     }
   }
   if (i.kind !== 'expense' && !tag && !vendor) { // 收入沒有標籤與店家
-    const r = await rows(c.supabase.from('fund_transactions').select('id, type, occurred_on, title, amount, fund_lines(account_id, storage_id, amount)')
-      .in('type', ['donation', 'income']).gte('occurred_on', from).lte('occurred_on', to).limit(FETCH_CAP));
+    const r = await paged(() => c.supabase.from('fund_transactions').select('id, type, occurred_on, title, amount, fund_lines(account_id, storage_id, amount)')
+      .in('type', ['donation', 'income', 'refund']).gte('occurred_on', from).lte('occurred_on', to), 'id');
     for (const t of r) {
       const lines = Array.isArray(t.fund_lines) ? t.fund_lines : [];
       if (t.occurred_on < from || t.occurred_on > to || !accOk(lines)) continue;
@@ -182,6 +190,7 @@ async function queryTotals(i: any, c: ToolCtx): Promise<Result> {
   const out: Record<string, unknown> = {
     total: i.kind === 'all' ? sum('income') - sum('expense') : items.reduce((s, x) => s + x.amount, 0), count: items.length, top,
   };
+  if (i.kind === 'all' && (tag || vendor)) out.note = '已排除收入（收入沒有標籤與店家）';
   if (i.kind === 'all') { out.income = sum('income'); out.expense = sum('expense'); }
   return ok(out);
 }
@@ -191,14 +200,12 @@ async function queryDonations(i: any, c: ToolCtx): Promise<Result> {
   if (!/^\d{4}-\d{2}$/.test(month)) return bad('month 須為 YYYY-MM');
   const don = await getDonationsForMonths(c.supabase, [month]);
   const name = (id: number | null) => c.refs.members.find((m) => m.id === id)?.nickname ?? null;
-  const paid = don.filter((d) => d.months.includes(month)).slice(0, MAX_ROWS)
-    .map((d) => ({ memberId: d.member_id, member: name(d.member_id), amount: d.amount, paidOn: d.paid_on }));
-  let unpaid: { id: number; name: string }[] | null = null;
-  if (month === c.today.slice(0, 7)) {
-    const [y, m, d] = c.today.split('-').map(Number);
-    unpaid = unpaidMembers(c.refs.members, don, new Date(y, m - 1, d), parseSettings(c.refs.settings).donation_due_day)
-      .slice(0, MAX_ROWS).map((x) => ({ id: x.id, name: x.nickname }));
-  }
+  const covering = don.filter((d) => d.months.includes(month));
+  const paid = covering.slice(0, MAX_ROWS)
+    .map((d) => ({ memberId: d.member_id, member: name(d.member_id), amount: d.amount, months: d.months, paidOn: d.paid_on }));
+  const paidIds = new Set(covering.map((d) => d.member_id));
+  const unpaid = membersInMonth(c.refs.members.filter((m) => m.active), month).filter((m) => !paidIds.has(m.id))
+    .slice(0, MAX_ROWS).map((x) => ({ id: x.id, name: x.nickname }));
   return ok({ month, paid, unpaid });
 }
 
@@ -235,7 +242,7 @@ function toDraft(e: unknown): { draft?: Draft; errors?: string[] } {
   }
   if (e.kind === 'income') {
     if (v('method') !== 'transfer' && v('method') !== 'cash') return { errors: ['method 須為 transfer 或 cash'] };
-    if (!['donation', 'salon', 'income', 'refund', 'other', 'loan'].includes(v('source') as string)) return { errors: ['source 不正確'] };
+    if (![...INCOME_SOURCES, 'loan'].includes(v('source') as string)) return { errors: ['source 不正確'] };
     return { draft: { kind: 'income', ...base, source: v('source'), memberId: v('memberId') ?? null, payerId: v('payerId') ?? null,
       method: v('method'), last5: s('last5'), handlerId: v('handlerId') ?? null, storageId: v('storageId'),
       allocations: arr('allocations'), months: arr('months'), description: s('description'), message: s('message') } as unknown as Draft };
