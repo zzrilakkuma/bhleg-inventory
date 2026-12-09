@@ -50,6 +50,15 @@ test('buildExpenseWrite advancer: off ledger, no lines, unclaimed', () => {
   assert.equal(w.tx.seq, 2);
   assert.equal(expenseImpact(w), 0);
 });
+test('buildExpenseWrite advancer + storage: still off ledger, storage kept as claim_storage_id', () => {
+  const w = buildExpenseWrite({ ...base, advancer: adv, storage: cash });
+  assert.equal(w.tx.off_ledger, true);
+  assert.deepEqual(w.lines, []);
+  assert.equal(w.sub.row.claim_storage_id, cash.id);
+  assert.equal(buildExpenseWrite({ ...base, advancer: adv }).sub.row.claim_storage_id, null);
+  assert.equal(buildExpenseWrite({ ...base, storage: post }).sub.row.claim_storage_id, null);
+  assert.ok(!(w.tx.note ?? "").includes(`「${cash.name}」支出`) && (w.tx.note ?? "").includes('代墊'));
+});
 test('buildExpenseWrite non-advancer: one negative line, claim none', () => {
   const w = buildExpenseWrite({ ...base, storage: post });
   assert.equal(w.tx.off_ledger, false);

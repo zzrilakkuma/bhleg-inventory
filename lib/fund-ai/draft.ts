@@ -138,7 +138,10 @@ export function draftToWrite(d: Draft, refs: Refs, snapshot: Snapshot | null, se
   if (d.kind === 'expense') {
     return buildExpenseWrite({
       amount: d.amount, vendor: d.vendor, description: d.description, date: d.date,
-      storage: d.advancerId == null && d.storageId != null ? refs.storages.find((s) => s.id === d.storageId) : undefined,
+      // 代墊：有給可用的主科目存放就記為之後請款的出款存放，沒有就等請款時再選
+      storage: d.storageId == null ? undefined : d.advancerId == null
+        ? refs.storages.find((s) => s.id === d.storageId)
+        : selectableStorages(refs.storages, refs.accounts.find((a) => a.kind === 'main')).find((s) => s.id === d.storageId),
       advancer: d.advancerId != null ? refs.advancers.find((a) => a.id === d.advancerId) : undefined,
       accountId: d.accountId, tags: d.tags, voucher: d.voucher, note: d.note, refs, seq,
     });

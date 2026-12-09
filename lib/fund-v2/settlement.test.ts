@@ -20,8 +20,8 @@ const snap = (): Snapshot => ({
   transaction_id: 1, ord: 1, occurred_on: '2026-11-05', total: 9664, main: 8664,
   accounts: { 1: 8664, 2: 600, 3: 400 }, storages: { 10: 9000, 11: 664 },
 });
-const exp = (id: number, vendor: string, amount: number): UnclaimedExpense =>
-  ({ transaction_id: id, advancer_id: 1, vendor, tags: [], occurred_on: '2026-10-12', stated_on: null, title: `【${vendor}】`, amount });
+const exp = (id: number, vendor: string, amount: number, claimStorage: number | null = null): UnclaimedExpense =>
+  ({ transaction_id: id, advancer_id: 1, vendor, tags: [], claim_storage_id: claimStorage, occurred_on: '2026-10-12', stated_on: null, title: `【${vendor}】`, amount });
 const loan = (id: number, name: string, remaining: number): OutstandingLoan =>
   ({ loan_id: id, lender_name: name, lender_member_id: null, principal: 10000, repaid: 10000 - remaining, remaining, status: 'open' });
 const post = refs.storages[0];
@@ -52,6 +52,14 @@ test('buildClaimWrites: one expense_claim tx, lines sum = selected sum, one line
   assert.equal(w.lines.reduce((s, l) => s + l.amount, 0), w.tx.amount);
   assert.deepEqual(w.claimedExpenseIds, [544, 545]);
   assert.equal(buildClaimWrites([], '2026-11-05', post, refs), null);
+});
+
+test('buildClaimWrites: 記帳時指定的請款存放優先，沒指定或已停用才用這次選的', () => {
+  const r = { ...refs, storages: [...refs.storages, { ...st(12, '舊存放'), active: false }] } as unknown as Refs;
+  const w = buildClaimWrites([exp(1, '全聯', -500, 11), exp(2, '瓦斯', -300), exp(3, '舊', -100, 12)], '2026-11-05', post, r)!;
+  assert.deepEqual(w.lines.map((l) => l.storage_id), [11, 10, 10]);
+  assert.match(w.tx.note ?? "", /現金/);
+  assert.match(w.tx.note ?? "", /郵局/);
 });
 
 test('buildRepaymentWrites: only amount > 0; line −(amount+fee); sub fund_repayments', () => {

@@ -4,7 +4,7 @@ import { validDate } from './draft.ts';
 import type { ExpenseDraft, IncomeDraft, TransferDraft } from './draft.ts';
 
 export interface ExpenseFormState {
-  amount: string; vendor: string; description: string; from: number | 'advance' | null; advancerId: number | null;
+  amount: string; vendor: string; description: string; from: number | null; advance: boolean; advancerId: number | null;
   tags: string[]; tagsTouched: boolean; voucher: string; note: string; date: string; accountId: number; more: boolean;
 }
 export interface IncomeFormState {
@@ -28,7 +28,7 @@ export const effectivePayableId = (fromDraft: boolean, draftPayableId: number | 
 export function expenseFormState(d: ExpenseDraft, today: string): ExpenseFormState {
   return {
     amount: amountStr(d.amount), vendor: d.vendor ?? '', description: d.description ?? '',
-    from: d.advancerId != null ? 'advance' : d.storageId ?? null, advancerId: d.advancerId ?? null,
+    from: d.storageId ?? null, advance: d.advancerId != null, advancerId: d.advancerId ?? null,
     tags: [...(d.tags ?? [])], tagsTouched: true, // 草稿的標籤不被改店家時的自動猜測覆蓋
     voucher: d.voucher ?? '', note: d.note ?? '', date: safeDate(d.date, today), accountId: d.accountId, more: true,
   };

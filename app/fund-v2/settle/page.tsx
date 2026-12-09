@@ -106,7 +106,7 @@ export default function SettlePage() {
       {data && view && (
         <>
           <TodoCard items={view.items} isAccountant={isAccountant} copyText={view.copyText}
-            refs={data.refs} onChanged={() => setReload((n) => n + 1)} />
+            refs={data.refs} unclaimed={data.unclaimed} onChanged={() => setReload((n) => n + 1)} />
           {isAccountant && (
             <Link href={`/fund-v2/settle/run?month=${startMonth}`}
               className="block w-full text-center rounded border border-[#00FF41] text-[#00FF41] bg-[rgba(0,255,65,0.1)] py-3 font-semibold">

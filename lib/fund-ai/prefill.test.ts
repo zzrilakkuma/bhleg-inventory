@@ -13,15 +13,17 @@ const exp: ExpenseDraft = {
 
 test('expenseFormState：存放支出 → from 為 storage id', () => {
   assert.deepEqual(expenseFormState(exp, TODAY), {
-    amount: '649', vendor: '全聯', description: '咖啡豆', from: 3, advancerId: null, tags: ['廚房'], tagsTouched: true,
+    amount: '649', vendor: '全聯', description: '咖啡豆', from: 3, advance: false, advancerId: null, tags: ['廚房'], tagsTouched: true,
     voucher: 'AB12345678', note: 'n', date: '2026-12-08', accountId: 1, more: true,
   });
 });
 
-test('expenseFormState：代墊 → from 為 advance、帶代墊人', () => {
+test('expenseFormState：代墊 → advance 勾起、帶代墊人，存放照草稿', () => {
   const s = expenseFormState({ ...exp, storageId: null, advancerId: 7 }, TODAY);
-  assert.equal(s.from, 'advance');
+  assert.equal(s.advance, true);
+  assert.equal(s.from, null);
   assert.equal(s.advancerId, 7);
+  assert.equal(expenseFormState({ ...exp, storageId: 3, advancerId: 7 }, TODAY).from, 3);
 });
 
 test('expenseFormState：存放與代墊皆無 → from 為 null', () => {

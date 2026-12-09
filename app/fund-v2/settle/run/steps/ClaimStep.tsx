@@ -64,6 +64,7 @@ export default function ClaimStep({
         <ul className="divide-y divide-[#222222] border border-[#333333] rounded">
           {unclaimed.map((e) => {
             const on = checked.has(e.transaction_id);
+            const own = e.claim_storage_id != null ? storages.find((s) => s.id === e.claim_storage_id) : undefined;
             return (
               <li key={e.transaction_id}>
                 <label className="flex items-center gap-3 px-3 py-3 cursor-pointer">
@@ -71,7 +72,7 @@ export default function ClaimStep({
                     className="w-5 h-5 accent-[#00FF41] shrink-0" />
                   <span className={`flex-1 min-w-0 text-sm ${on ? 'text-white' : 'text-gray-500'}`}>
                     <span className="block truncate">{e.vendor ?? e.title.split('\n')[0]}</span>
-                    <span className="text-xs text-gray-500">{shortDate(e.stated_on ?? e.occurred_on)}{on ? '' : '（下期再說）'}</span>
+                    <span className="text-xs text-gray-500">{shortDate(e.stated_on ?? e.occurred_on)}{own ? ` ・從「${own.name}」付` : ''}{on ? '' : '（下期再說）'}</span>
                   </span>
                   <Amount value={-Math.abs(e.amount)} size="sm" />
                 </label>
@@ -82,7 +83,7 @@ export default function ClaimStep({
       )}
       {selected.length > 0 && (
         <>
-          <SectionLabel>請款從哪裡出</SectionLabel>
+          <SectionLabel>{selected.some((e) => e.claim_storage_id == null || !storages.some((s) => s.id === e.claim_storage_id)) ? '請款從哪裡出' : '還款從哪裡出（勾選的代墊照記帳時選的存放付）'}</SectionLabel>
           <div className="flex flex-wrap gap-2">
             {storages.map((s) => <Chip key={s.id} on={storageId === s.id} onClick={() => onStorage(s.id)}>{s.name}</Chip>)}
           </div>

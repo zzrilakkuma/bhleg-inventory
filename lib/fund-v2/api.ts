@@ -122,20 +122,22 @@ export const getOpenPayables = async (client: SupabaseClient) => {
 
 export interface UnclaimedExpense {
   transaction_id: number; advancer_id: number | null; vendor: string | null; tags: string[];
+  claim_storage_id: number | null;
   occurred_on: string; stated_on: string | null; title: string; amount: number;
 }
 
 export const getUnclaimedExpenses = async (client: SupabaseClient): Promise<UnclaimedExpense[]> => {
   // fund_expenses 有兩條 FK 指向 fund_transactions，需指定 fkey 才不會 embed 歧義
   const rows = unwrap<any[]>(await client.from('fund_expenses')
-    .select('transaction_id, advancer_id, vendor, tags, fund_transactions!fund_expenses_transaction_id_fkey!inner(occurred_on, seq, stated_on, title, amount)')
+    .select('transaction_id, advancer_id, vendor, tags, claim_storage_id, fund_transactions!fund_expenses_transaction_id_fkey!inner(occurred_on, seq, stated_on, title, amount)')
     .eq('claim_status', 'unclaimed'));
   return rows
     .map((r) => {
       const t = Array.isArray(r.fund_transactions) ? r.fund_transactions[0] : r.fund_transactions;
       return {
         transaction_id: num(r.transaction_id), advancer_id: r.advancer_id == null ? null : num(r.advancer_id),
-        vendor: r.vendor, tags: r.tags ?? [], occurred_on: t.occurred_on, stated_on: t.stated_on,
+        vendor: r.vendor, tags: r.tags ?? [],
+        claim_storage_id: r.claim_storage_id == null ? null : num(r.claim_storage_id), occurred_on: t.occurred_on, stated_on: t.stated_on,
         title: t.title, amount: num(t.amount), seq: num(t.seq),
       };
     })

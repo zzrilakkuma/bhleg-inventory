@@ -25,7 +25,7 @@ export interface ExpenseWrite {
     table: 'fund_expenses';
     row: {
       vendor: string; description: string; voucher_no: string; tags: string[];
-      advancer_id: number | null; claim_status: ClaimStatus;
+      advancer_id: number | null; claim_status: ClaimStatus; claim_storage_id: number | null;
     };
   };
 }
@@ -40,7 +40,7 @@ export const buildExpenseWrite = (i: {
   const account = i.refs.accounts.find((a) => a.id === accountId);
   const texts = buildExpenseTexts({
     vendor: i.vendor, description: i.description, voucherNo: i.voucher ?? '', tags: i.tags,
-    storageName: i.storage?.name ?? '', accountName: account?.name ?? '', advancerName: i.advancer?.name ?? null,
+    storageName: i.advancer ? '' : i.storage?.name ?? '', accountName: account?.name ?? '', advancerName: i.advancer?.name ?? null,
   });
   const offLedger = !!i.advancer;
   if (!offLedger && !i.storage) throw new Error('缺少存放');
@@ -56,6 +56,7 @@ export const buildExpenseWrite = (i: {
       row: {
         vendor: i.vendor, description: i.description, voucher_no: i.voucher ?? '', tags: i.tags,
         advancer_id: i.advancer?.id ?? null, claim_status: offLedger ? 'unclaimed' : 'none',
+        claim_storage_id: offLedger ? i.storage?.id ?? null : null,
       },
     },
   };

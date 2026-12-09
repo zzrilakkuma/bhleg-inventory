@@ -21,7 +21,6 @@ const today = () => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
 const inputCls = 'w-full bg-black border border-[#333333] rounded px-3 py-2 text-white text-base focus:border-[#00FF41] outline-none';
-const ADVANCE = 'advance';
 
 type RecentExpense = FundExpense;
 
@@ -52,8 +51,9 @@ export default function ExpenseForm({ refs, lastSettledOn, onSaved, draft, sourc
   const [amtTouched, setAmtTouched] = useState(false);
   const [vendor, setVendor] = useState(init?.vendor ?? '');
   const [description, setDescription] = useState(init?.description ?? '');
-  // storage id 或 先墊付（prefill 的 'advance' 即 ADVANCE）
-  const [from, setFrom] = useState<number | typeof ADVANCE | null>(init ? (init.from === 'advance' ? ADVANCE : init.from) : null);
+  // 錢從哪個存放出；advance = 自己先墊、之後在「算」決定請款（從 from 出）或放棄
+  const [from, setFrom] = useState<number | null>(init?.from ?? null);
+  const [advance, setAdvance] = useState(init?.advance ?? false);
   const [advancerId, setAdvancerId] = useState<number | null>(init?.advancerId ?? null);
   const [tags, setTags] = useState<string[]>(init?.tags ?? []);
   const [tagsTouched, setTagsTouched] = useState(init?.tagsTouched ?? false);
@@ -155,11 +155,11 @@ export default function ExpenseForm({ refs, lastSettledOn, onSaved, draft, sourc
     if (t.default_amount != null) setAmount(String(t.default_amount));
     if (t.advancer_name) {
       const a = advancers.find((x) => x.name === t.advancer_name);
-      if (a) { setFrom(ADVANCE); setAdvancerId(a.id); }
+      if (a) { setAdvance(true); setAdvancerId(a.id); }
     } else if (t.storage_name) {
       const s = selectableStorages(refs.storages).find((x) => x.name === t.storage_name)
         ?? selectableStorages(refs.storages).find((x) => x.name.startsWith(t.storage_name!));
-      if (s) { setFrom(s.id); setAdvancerId(null); }
+      if (s) { setFrom(s.id); if (!t.advancer_name) { setAdvance(false); setAdvancerId(null); } }
     }
   };
 
@@ -169,13 +169,13 @@ export default function ExpenseForm({ refs, lastSettledOn, onSaved, draft, sourc
 
   // 先墊付：請款明細一律入主科目，科目鎖定為不凍結零用金
   useEffect(() => {
-    if (from === ADVANCE && mainAccount && accountId !== mainAccount.id) setAccountId(mainAccount.id);
-  }, [from, accountId, mainAccount]);
+    if (advance && mainAccount && accountId !== mainAccount.id) setAccountId(mainAccount.id);
+  }, [advance, accountId, mainAccount]);
 
   const amt = Number(amount);
-  const storage = typeof from === 'number' ? storages.find((s) => s.id === from) : undefined;
-  const advancer = from === ADVANCE ? advancers.find((a) => a.id === advancerId) : undefined;
-  const ready = amt > 0 && vendor.trim() !== '' && (from === ADVANCE ? !!advancer : !!storage) && !!accountId;
+  const storage = from != null ? storages.find((s) => s.id === from) : undefined;
+  const advancer = advance ? advancers.find((a) => a.id === advancerId) : undefined;
+  const ready = amt > 0 && vendor.trim() !== '' && !!storage && (!advance || !!advancer) && !!accountId;
 
   const preview = useMemo(() => {
     if (!ready) return null;
@@ -187,7 +187,7 @@ export default function ExpenseForm({ refs, lastSettledOn, onSaved, draft, sourc
   }, [ready, amt, vendor, description, date, storage, advancer, accountId, tags, voucher, note, refs, mainAccount?.id]);
 
   const reset = () => {
-    setAmount(''); setAmtTouched(false); setVendor(''); setDescription(''); setFrom(null); setAdvancerId(null); setTags([]);
+    setAmount(''); setAmtTouched(false); setVendor(''); setDescription(''); setFrom(null); setAdvance(false); setAdvancerId(null); setTags([]);
     setTagsTouched(false); setVoucher(''); setNote(''); setDate(today()); setAccountId(mainAccount?.id ?? 0);
   };
 
@@ -274,17 +274,20 @@ export default function ExpenseForm({ refs, lastSettledOn, onSaved, draft, sourc
 
       <SectionLabel>錢從哪裡出</SectionLabel>
       <div className="flex flex-wrap gap-2">
-        {storages.map((s) => <Chip key={s.id} on={from === s.id} onClick={() => { setFrom(s.id); setAdvancerId(null); }}>{s.name}</Chip>)}
-        <Chip on={from === ADVANCE} onClick={() => setFrom(ADVANCE)}>之後請款</Chip>
+        {storages.map((s) => <Chip key={s.id} on={from === s.id} onClick={() => setFrom(s.id)}>{s.name}</Chip>)}
       </div>
-      {from !== ADVANCE && <div className="text-xs text-gray-500 mt-2">自己先付、還沒決定要不要請款的，選「之後請款」</div>}
-      {from === ADVANCE && (
+      <label className="flex items-center gap-3 mt-3 py-2 text-base text-gray-200">
+        <input type="checkbox" checked={advance} onChange={(e) => { setAdvance(e.target.checked); if (!e.target.checked) setAdvancerId(null); }}
+          className="w-5 h-5 accent-[#00FF41]" />
+        我先墊的，之後在「算」決定要不要請款
+      </label>
+      {advance && (
         <div className="mt-2 ml-2 pl-3 border-l-2 border-[#333333]">
           <div className="text-xs text-gray-500 mb-2">誰墊的</div>
           <div className="flex flex-wrap gap-2">
             {advancers.map((a) => <Chip key={a.id} on={advancerId === a.id} onClick={() => setAdvancerId(a.id)}>{a.name}</Chip>)}
           </div>
-          <div className="text-xs text-gray-500 mt-2">先不算進支出。之後可在「算」請款或放棄</div>
+          <div className="text-xs text-gray-500 mt-2">先不算進支出。請款時從上面選的存放付出；放棄就永遠不算</div>
         </div>
       )}
 
@@ -310,7 +313,7 @@ export default function ExpenseForm({ refs, lastSettledOn, onSaved, draft, sourc
           <input type="date" value={date} onChange={(e) => setDate(e.target.value || today())} className={inputCls} />
           {(() => { const w = backdateWarning(date, lastSettledOn); return w ? <p className="text-xs text-yellow-400 mt-1">{w}</p> : null; })()}
           <SectionLabel>科目</SectionLabel>
-          {from === ADVANCE ? (
+          {advance ? (
             <div className="text-xs text-gray-500">代墊請款一律入不凍結零用金</div>
           ) : (
             <div className="flex flex-wrap gap-2">
@@ -326,7 +329,7 @@ export default function ExpenseForm({ refs, lastSettledOn, onSaved, draft, sourc
       )}
 
       <div className="mt-6 text-sm text-gray-400 min-h-5">
-        {preview === null ? '' : from === ADVANCE
+        {preview === null ? '' : advance
           ? '之後請款：先不算進支出'
           : preview === 0 ? '本筆對不凍結零用金：0' : `本筆對不凍結零用金：−${fmtAmount(Math.abs(preview))}`}
       </div>
