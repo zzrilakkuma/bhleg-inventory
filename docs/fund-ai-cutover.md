@@ -48,7 +48,7 @@ node --env-file=.env.local -e "const u=new URL(process.env.SUPABASE_DB_URL);cons
 
 `--reset` 會刪掉全部應付：自動應付（每月固定應付，`template_id` 不為空，沒有 `[import]` 標記也沒有建立者）
 會被當成匯入資料刪掉；手動建立的應付（有建立者或有其他備註）要加 `--wipe-live-data` 才會刪。兩種都要先備份。
-`scripts/psql.cjs` 只在此分支上，所以這一步的 SQL 在 **Supabase SQL Editor** 執行。
+這一步的 SQL 在 **Supabase SQL Editor** 執行（`scripts/psql.cjs` 在 `main` 上也有，但備份要複製查詢結果的 JSON，SQL Editor 比較方便）。
 
 1. 備份（SQL Editor；**先確認專案是 `ojdl…`**）：
    ```sql
@@ -70,7 +70,8 @@ node --env-file=.env.local -e "const u=new URL(process.env.SUPABASE_DB_URL);cons
    node --experimental-strip-types --env-file=.env.local scripts/import-ledger.ts --reset --wipe-live-data
    ```
    要看到 `IMPORT OK … rows verified, final total …`，最終值與總表最後一列「小結」相同。
-3. 補回應付（SQL Editor；**先確認專案是 `ojdl…`**）。JSON 用 `$json$ … $json$` 包起來，內容有單引號也不會壞：
+3. 補回應付（SQL Editor；**先確認專案是 `ojdl…`**）。**insert 只執行一次**；若執行失敗、逾時或不確定是否已寫入，
+   先跑下面的筆數查詢，確認筆數仍不足再重試，不要直接重貼。JSON 用 `$json$ … $json$` 包起來，內容有單引號也不會壞：
    ```sql
    insert into fund_payables (title, amount, due_on, account_id, template_id, vendor, note, for_month, status, created_by)
    select title, amount, due_on, account_id, template_id, vendor, note, for_month, status, created_by
@@ -87,7 +88,7 @@ node --env-file=.env.local -e "const u=new URL(process.env.SUPABASE_DB_URL);cons
 ### 3. 上線前檢查（合併之前）
 
 1. **正式庫套用 `supabase/fund/012_ai_source.sql`**（交易來源加 `'ai'`；可重複執行）。
-   切回此分支（`git checkout fund-ai-assistant`；012 與 `psql.cjs` 都在這裡），確認**兩個** ref 都是 `ojdl`（尤其 `SUPABASE_DB_URL`），然後：
+   切回此分支（`git checkout fund-ai-assistant`；012 在這裡），確認**兩個** ref 都是 `ojdl`（尤其 `SUPABASE_DB_URL`），然後：
    ```sh
    node --env-file=.env.local scripts/psql.cjs -f supabase/fund/012_ai_source.sql
    ```
