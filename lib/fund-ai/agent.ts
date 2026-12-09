@@ -13,6 +13,10 @@ export interface TurnInput {
   today: string; weekday: string; drafts: Draft[]; closedIds: string[];
 }
 export interface TurnResult { messages: MessageParam[]; text: string; drafts: Draft[]; notice: string | null }
+/** 呼叫端提供的用量累加器（例如品質樣本腳本算成本）；runTurn 只加總，不放進回傳結果。 */
+export interface TurnUsage {
+  input_tokens: number; output_tokens: number; cache_creation_input_tokens: number; cache_read_input_tokens: number; calls: number;
+}
 
 const MODEL = 'claude-sonnet-5-5';
 const MAX_CALLS = 8;
@@ -32,7 +36,9 @@ function userMessage(input: TurnInput): MessageParam {
   return { role: 'user', content };
 }
 
-export async function runTurn(anthropic: Pick<Anthropic, 'beta'>, ctx: Omit<ToolCtx, 'drafts' | 'closedIds'>, input: TurnInput): Promise<TurnResult> {
+export async function runTurn(
+  anthropic: Pick<Anthropic, 'beta'>, ctx: Omit<ToolCtx, 'drafts' | 'closedIds'>, input: TurnInput, opts: { usage?: TurnUsage } = {},
+): Promise<TurnResult> {
   const drafts = new Map<string, Draft>(input.drafts.map((d) => [d.id, d]));
   const toolCtx: ToolCtx = { ...ctx, drafts, closedIds: new Set(input.closedIds) };
   const system: Anthropic.Beta.BetaTextBlockParam[] = [{ type: 'text', text: buildSystemPrompt(ctx.refs) }];
@@ -52,6 +58,14 @@ export async function runTurn(anthropic: Pick<Anthropic, 'beta'>, ctx: Omit<Tool
       tools: TOOL_DEFS,
       messages,
     });
+    if (opts.usage) {
+      const u = res.usage;
+      opts.usage.input_tokens += u?.input_tokens ?? 0;
+      opts.usage.output_tokens += u?.output_tokens ?? 0;
+      opts.usage.cache_creation_input_tokens += u?.cache_creation_input_tokens ?? 0;
+      opts.usage.cache_read_input_tokens += u?.cache_read_input_tokens ?? 0;
+      opts.usage.calls += 1;
+    }
     // 空的 assistant 訊息在下一輪會被 API 拒絕，不放進 history。
     if (res.content.length) messages.push({ role: 'assistant', content: res.content });
     text = res.content.filter((b): b is Anthropic.Beta.BetaTextBlock => b.type === 'text').map((b) => b.text).join('');

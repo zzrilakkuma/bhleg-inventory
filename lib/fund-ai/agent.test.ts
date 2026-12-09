@@ -236,3 +236,16 @@ test('closedIds 傳到 propose_entries：已寫入的 id 被拒', async () => {
   const tr = r.messages[2].content as Anthropic.Beta.BetaToolResultBlockParam[];
   assert.match(String(tr[0].content), /已寫入或略過/);
 });
+
+test('usage accumulator sums every model call; result shape unchanged', async () => {
+  const withUsage = (stop: string, content: Block[], usage: Record<string, number | null>) => ({ ...msg(stop, content), usage });
+  const { client } = fakeAnthropic([
+    withUsage('tool_use', [toolUse('t1', 'find_similar', { vendor: '全聯', keyword: '', memberId: null, limit: 5 })],
+      { input_tokens: 100, output_tokens: 20, cache_creation_input_tokens: 3000, cache_read_input_tokens: 0 }),
+    withUsage('end_turn', [{ type: 'text', text: 'ok' }], { input_tokens: 50, output_tokens: 10, cache_creation_input_tokens: null, cache_read_input_tokens: 3000 }),
+  ]);
+  const usage = { input_tokens: 1, output_tokens: 0, cache_creation_input_tokens: 0, cache_read_input_tokens: 0, calls: 0 };
+  const r = await runTurn(client, ctx(), input(), { usage });
+  assert.deepEqual(usage, { input_tokens: 151, output_tokens: 30, cache_creation_input_tokens: 3000, cache_read_input_tokens: 3000, calls: 2 });
+  assert.deepEqual(Object.keys(r).sort(), ['drafts', 'messages', 'notice', 'text']);
+});
