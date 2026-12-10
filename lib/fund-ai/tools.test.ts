@@ -65,11 +65,22 @@ test('TOOL_DEFS: fixed order, strict, additionalProperties false everywhere', ()
   assert.deepEqual(TOOL_DEFS.map((t) => t.name),
     ['find_similar', 'check_duplicates', 'query_balances', 'query_totals', 'query_donations', 'query_obligations', 'propose_entries']);
   for (const t of TOOL_DEFS) {
-    assert.equal(t.strict, true, t.name);
+    assert.equal(t.strict, t.name !== 'propose_entries', t.name);
     assert.equal((t.input_schema as any).additionalProperties, false, t.name);
     assert.ok(t.description);
     checkStrict(t.input_schema, t.name);
   }
+});
+
+test('strict tools stay under Anthropic\'s 16 union-typed parameter limit', () => {
+  let unions = 0;
+  const walk = (n: any): void => {
+    if (!n || typeof n !== 'object') return;
+    if (Array.isArray(n.type) || 'anyOf' in n) unions++;
+    Object.values(n).forEach(walk);
+  };
+  TOOL_DEFS.filter((t) => t.strict).forEach((t) => walk(t.input_schema));
+  assert.ok(unions <= 16, `${unions} union-typed parameters in strict tools`);
 });
 
 test('query_totals sums 3 fake expenses', async () => {
