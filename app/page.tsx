@@ -6,6 +6,7 @@ import { motion } from 'framer-motion';
 import { DURATION, EASE_OUT, SPRING_PRESS, TAP_SCALE, staggerDelay } from '@/lib/motion';
 import { createBrowserClient } from '@supabase/ssr';
 import type { User } from '@supabase/supabase-js';
+import DonateCard from './DonateCard';
 
 // Initialize the Supabase client.
 // Note: We are creating a new client instance here for the page.
@@ -65,7 +66,7 @@ export default function Home() {
   return (
     <div className="flex min-h-screen flex-col items-center justify-center px-6 py-12">
       <main className="w-full max-w-md space-y-6">
-        <motion.div {...enter(0)} className="text-center mb-12">
+        <motion.div {...enter(0)} className="text-center mb-6">
           <h1 className="text-4xl font-bold tracking-tight mb-2 text-white" style={{ textShadow: '0 0 10px rgba(255, 255, 255, 0.5), 0 0 20px rgba(255, 255, 255, 0.3)' }}>
             巢穴 bhleg<span className="cursor-blink">_</span>
           </h1>
@@ -77,6 +78,10 @@ export default function Home() {
           <button onClick={handleLogout} className="text-xs text-[#00FF41] hover:underline active:text-[#00dd35] font-mono flex-shrink-0 ml-4">
             [切換]
           </button>
+        </motion.div>
+
+        <motion.div {...enter(2)}>
+          <DonateCard supabase={supabase} />
         </motion.div>
 
         <motion.div {...enter(2)} className="space-y-4">
