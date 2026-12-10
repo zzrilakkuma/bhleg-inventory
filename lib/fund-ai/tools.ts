@@ -52,8 +52,8 @@ const entryProps: Record<string, unknown> = {
   notes: S(true),
 };
 
-const tool = (name: string, description: string, props: Record<string, unknown>): Anthropic.Beta.BetaTool =>
-  ({ name, description, strict: true, input_schema: obj(props) as Anthropic.Beta.BetaTool.InputSchema });
+const tool = (name: string, description: string, props: Record<string, unknown>, strict = true): Anthropic.Beta.BetaTool =>
+  ({ name, description, strict, input_schema: obj(props) as Anthropic.Beta.BetaTool.InputSchema });
 
 export const TOOL_DEFS: Anthropic.Beta.BetaTool[] = [
   tool('find_similar', '找過去相似的支出（依店家／關鍵字），回傳日期、店家、金額、科目、存放、代墊人、標籤與對應 id，用來參考分類習慣。',
@@ -66,7 +66,9 @@ export const TOOL_DEFS: Anthropic.Beta.BetaTool[] = [
   tool('query_donations', '查某月（YYYY-MM）已繳奉納名單（成員、金額、該筆涵蓋月份）與該月尚未奉納的成員（不論是否過截止日）。', { month: S() }),
   tool('query_obligations', '查未付應付、借款餘額、代墊未請款（合計與明細）。', {}),
   tool('propose_entries', '提出一筆或多筆記帳草稿（支出／收入／轉帳）。只做檢查並暫存，不會寫入帳本。回傳 accepted 與 rejected（含錯誤，請修正後重新提交）。',
-    { entries: { type: 'array', items: obj(entryProps) } }),
+    // 不開 strict：Anthropic strict 最多 16 個可為 null／union 的參數，草稿有 28 個（400 too many parameters with union types）。
+    // 送進來的每筆都經 toDraft／validateDraft 檢查，格式不對只會被列進 rejected。
+    { entries: { type: 'array', items: obj(entryProps) } }, false),
 ];
 
 // ---- helpers ----
