@@ -13,7 +13,7 @@ interface Payable {
   id: number; title: string; amount: number; due_on: string | null; vendor: string | null;
   status: 'open' | 'paid' | 'cancelled'; template_id: number | null;
 }
-const inputCls = 'w-full bg-black border border-[#333333] rounded px-3 py-2 text-white text-base focus:border-[#00FF41] outline-none';
+const inputCls = 'field';
 
 export default function PayablesPage() {
   const role = useRole();
@@ -71,14 +71,17 @@ export default function PayablesPage() {
     if (error) toast.error(error.message); else load();
   };
 
-  if (!rows) return <div className="text-gray-500 text-sm">載入中...</div>;
+  if (!rows) return <div className="text-on-surface-variant text-sm">載入中...</div>;
   const today = todayISO();
   const shown = rows.filter((r) => (history ? r.status !== 'open' : r.status === 'open'));
 
   return (
     <div className="max-w-lg">
-      <div className="flex items-center justify-between mb-4">
-        <h1 className="text-xl font-bold">應付</h1>
+      <div className="flex items-end justify-between gap-3 mb-6">
+        <div>
+          <p className="caps">Payables</p>
+          <h1 className="page-title">應付</h1>
+        </div>
         <div className="flex gap-2">
           <Chip on={history} onClick={() => setHistory((h) => !h)}>已付／取消</Chip>
           {isAcc && <Chip on={adding} onClick={() => setAdding((a) => !a)}>新增</Chip>}
@@ -99,29 +102,28 @@ export default function PayablesPage() {
           <SectionLabel>名稱</SectionLabel>
           <input value={title} onChange={(e) => setTitle(e.target.value)} className={inputCls} />
           <SectionLabel>金額</SectionLabel>
-          <input inputMode="numeric" value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^\d]/g, ''))} className={`${inputCls} tabular-nums`} />
+          <input inputMode="numeric" value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^\d]/g, ''))} className={`${inputCls} num`} />
           <SectionLabel>到期日</SectionLabel>
           <input type="date" value={dueOn} onChange={(e) => setDueOn(e.target.value)} className={inputCls} />
           <SectionLabel>對象</SectionLabel>
           <input value={vendor} onChange={(e) => setVendor(e.target.value)} className={inputCls} />
           <button type="button" disabled={busy || !title.trim() || !(Number(amount) > 0)} onClick={add}
-            className="w-full mt-4 py-3 rounded border border-[#00FF41] text-[#00FF41] disabled:opacity-40">
+            className="btn-primary w-full mt-4">
             {busy ? '寫入中...' : '新增應付'}
           </button>
         </Card>
       )}
 
-      {shown.length === 0 && <div className="text-sm text-gray-500">{history ? '沒有已付或取消的紀錄' : '沒有未付的應付'}</div>}
-      <ul className="space-y-2">
+      {shown.length === 0 && <div className="text-sm text-on-surface-variant">{history ? '沒有已付或取消的紀錄' : '沒有未付的應付'}</div>}
+      <ul className={shown.length ? 'border-t border-outline' : ''}>
         {shown.map((p) => {
           const late = p.status === 'open' && !!p.due_on && p.due_on < today;
           return (
-            <li key={p.id}>
-              <Card>
+            <li key={p.id} className="border-b border-outline py-3">
                 <div className="flex justify-between gap-2">
                   <div>
-                    <div className="text-white">{p.title}</div>
-                    <div className={`text-xs mt-1 ${late ? 'text-[#FF0055]' : 'text-gray-500'}`}>
+                    <div className="text-on-surface">{p.title}</div>
+                    <div className={`text-xs mt-1 ${late ? 'text-on-surface font-semibold' : 'text-on-surface-variant'}`}>
                       {[p.vendor, p.due_on ? `到期 ${p.due_on}${late ? '（逾期）' : ''}` : null, p.status === 'paid' ? '已付' : p.status === 'cancelled' ? '已取消' : null].filter(Boolean).join('・')}
                     </div>
                   </div>
@@ -133,7 +135,6 @@ export default function PayablesPage() {
                     <Chip onClick={() => cancel(p.id)}>取消</Chip>
                   </div>
                 )}
-              </Card>
             </li>
           );
         })}

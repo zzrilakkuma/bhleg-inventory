@@ -18,7 +18,7 @@ const today = () => {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
-const inputCls = 'w-full bg-black border border-[#333333] rounded px-3 py-2 text-white text-base focus:border-[#00FF41] outline-none';
+const inputCls = 'field';
 const keyOf = (s: { kind: string; id: number }) => `${s.kind}:${s.id}`;
 
 export default function TransferForm({ refs, snapshot, lastSettledOn = null, onSaved, draft, source }: {
@@ -83,7 +83,7 @@ export default function TransferForm({ refs, snapshot, lastSettledOn = null, onS
 
   const chip = (s: (typeof slots)[number], on: boolean, set: (k: string) => void) => (
     <Chip key={keyOf(s)} on={on} onClick={() => set(keyOf(s))}>
-      {s.label} <span className="tabular-nums text-xs opacity-70">{fmtAmount(s.balance)}</span>
+      {s.label} <span className="num text-xs opacity-70">{fmtAmount(s.balance)}</span>
     </Chip>
   );
 
@@ -101,7 +101,7 @@ export default function TransferForm({ refs, snapshot, lastSettledOn = null, onS
       <input inputMode="numeric" value={amount} placeholder="0" onBlur={() => setAmtTouched(true)}
         aria-invalid={amtTouched && !(Number(amount) > 0)}
         onChange={(e) => setAmount(e.target.value.replace(/[^\d]/g, ''))}
-        className={`${inputCls} text-2xl py-3 tabular-nums`} />
+        className={`${inputCls} text-2xl py-3 num`} />
 
       {needRef && (
         <>
@@ -114,40 +114,40 @@ export default function TransferForm({ refs, snapshot, lastSettledOn = null, onS
         <>
           <SectionLabel>日期</SectionLabel>
           <input type="date" value={draftDate} max={today()} onChange={(e) => setDraftDate(e.target.value || today())} className={inputCls} />
-          {(() => { const w = backdateWarning(draftDate, lastSettledOn); return w ? <p className="text-xs text-yellow-400 mt-1">⚠ {w}</p> : null; })()}
+          {(() => { const w = backdateWarning(draftDate, lastSettledOn); return w ? <p className="caution mt-2"><span className="caution-label">注意</span>{w}</p> : null; })()}
         </>
       )}
 
-      {error && <p role="alert" className="text-[#FF0055] text-sm mt-3">{error}</p>}
+      {error && <p role="alert" className="text-error text-sm mt-3">！{error}</p>}
 
       {preview && (
         <Card className="mt-4">
-          <div className="text-sm text-gray-400 mb-2">搬完之後</div>
+          <div className="text-sm text-on-surface-variant mb-2">搬完之後</div>
           {shown.map((p) => (
             <div key={p.label} className="flex justify-between items-center py-1 text-sm">
-              <span className="text-gray-300">{p.label}</span>
-              <span className="tabular-nums">
-                <span className="text-gray-500">{fmtAmount(p.before)} → </span><Amount value={p.after} size="base" />
+              <span className="text-on-surface">{p.label}</span>
+              <span className="num">
+                <span className="text-on-surface-variant">{fmtAmount(p.before)} → </span><Amount value={p.after} size="base" />
               </span>
             </div>
           ))}
           {mainRow ? (
             <div className="flex justify-between items-center py-1 text-sm">
-              <span className="text-gray-300">{mainRow.label}</span>
-              <span className="tabular-nums">
-                <span className="text-gray-500">{fmtAmount(mainRow.before)} → </span><Amount value={mainRow.after} size="base" />
+              <span className="text-on-surface">{mainRow.label}</span>
+              <span className="num">
+                <span className="text-on-surface-variant">{fmtAmount(mainRow.before)} → </span><Amount value={mainRow.after} size="base" />
               </span>
             </div>
           ) : (
-            <div className="flex justify-between py-1 text-sm text-gray-500">
-              <span>零用金不變</span><span className="tabular-nums">{fmtAmount(snapshot?.main ?? 0)}</span>
+            <div className="flex justify-between py-1 text-sm text-on-surface-variant">
+              <span>零用金不變</span><span className="num">{fmtAmount(snapshot?.main ?? 0)}</span>
             </div>
           )}
         </Card>
       )}
 
       <button type="button" disabled={!ready || busy} onClick={submit}
-        className="w-full mt-6 py-3 rounded border border-[#00FF41] text-[#00FF41] text-base disabled:opacity-40">
+        className="btn-primary w-full mt-6">
         {busy ? '寫入中...' : '記下'}
       </button>
     </div>

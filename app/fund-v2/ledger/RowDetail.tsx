@@ -86,26 +86,26 @@ export default function RowDetail({ row, refs, isAccountant, onChanged }: {
     catch (e) { toast.error(deleteErrorText(e)); } finally { setBusy(false); }
   };
 
-  const inp = 'w-full bg-black border border-[#333333] rounded px-2 py-2 text-sm text-white';
+  const inp = 'field mt-1 text-sm';
   return (
-    <div className="bg-[#111111] border-t border-[#222222] px-3 py-3 text-sm space-y-2">
-      <div className="flex flex-wrap gap-2 text-xs text-gray-400 items-center">
+    <div className="bg-surface-container border-t border-outline-variant px-3 py-3 text-sm space-y-2">
+      <div className="flex flex-wrap gap-2 text-xs text-on-surface-variant items-center">
         <span>{SUBTYPE_LABEL[row.type]}</span>
         {row.vendor && <span>｜{row.vendor}</span>}
         {row.voucher && <span>｜憑證 {row.voucher}</span>}
         {row.claim_status && row.claim_status !== 'none' && (
-          <span className="px-2 py-0.5 rounded border border-amber-500/50 text-amber-400">{CLAIM_LABEL[row.claim_status] ?? row.claim_status}</span>
+          <span className="badge-offbook">{CLAIM_LABEL[row.claim_status] ?? row.claim_status}</span>
         )}
       </div>
       {row.tags && row.tags.length > 0 && (
-        <div className="flex flex-wrap gap-1">{row.tags.map((t) => <span key={t} className="text-xs text-[#00FF41]">#{t}</span>)}</div>
+        <div className="flex flex-wrap gap-1">{row.tags.map((t) => <span key={t} className="text-xs text-on-surface">#{t}</span>)}</div>
       )}
       {!editing && (
         <>
-          {row.title.includes('\n') && <div className="whitespace-pre-wrap text-gray-300">{row.title}</div>}
-          {row.note && <div className="text-gray-300 whitespace-pre-wrap">備註：{row.note}</div>}
-          {row.comment && <div className="text-gray-400 whitespace-pre-wrap">說明：{row.comment}</div>}
-          {row.date_note && <div className="text-gray-500 text-xs">{row.date_note}</div>}
+          {row.title.includes('\n') && <div className="whitespace-pre-wrap text-on-surface">{row.title}</div>}
+          {row.note && <div className="text-on-surface whitespace-pre-wrap">備註：{row.note}</div>}
+          {row.comment && <div className="text-on-surface-variant whitespace-pre-wrap">說明：{row.comment}</div>}
+          {row.date_note && <div className="text-on-surface-variant text-xs">{row.date_note}</div>}
         </>
       )}
       {isExpense && (photo || isAccountant) && (
@@ -113,13 +113,13 @@ export default function RowDetail({ row, refs, isAccountant, onChanged }: {
           {photo && (
             <a href={photo.url} target="_blank" rel="noreferrer" aria-label="開啟憑證照片">
               {/* eslint-disable-next-line @next/next/no-img-element -- Supabase 簽名網址 */}
-              <img src={photo.url} alt="憑證照片" className="w-20 h-20 object-cover rounded border border-[#333333]" />
+              <img src={photo.url} alt="憑證照片" className="w-20 h-20 object-cover border border-outline" />
             </a>
           )}
           {isAccountant && (
             <>
               <button type="button" disabled={photoBusy} onClick={() => photoInput.current?.click()}
-                className="py-2 text-sm text-gray-300 underline underline-offset-4 disabled:opacity-40">
+                className="py-2 text-sm text-on-surface underline underline-offset-4 disabled:opacity-40">
                 {photoBusy ? '上傳中...' : photo ? '換照片' : '📷 補憑證照片'}
               </button>
               <input ref={photoInput} type="file" accept="image/*" capture="environment" className="hidden"
@@ -128,23 +128,23 @@ export default function RowDetail({ row, refs, isAccountant, onChanged }: {
           )}
         </div>
       )}
-      <pre className="text-xs text-gray-400 whitespace-pre-wrap font-mono tabular-nums">{snapText}</pre>
+      <pre className="text-xs text-on-surface-variant whitespace-pre-wrap font-plain num">{snapText}</pre>
       {isAccountant && !structural && !editing && (
         <div className="flex gap-2 pt-1">
           <Chip onClick={() => setEditing(true)}>編輯</Chip>
           <button type="button" disabled={busy} onClick={del}
-            className="px-3 py-2 rounded border border-[#FF0055]/50 text-[#FF0055] text-sm disabled:opacity-50">刪除</button>
+            className="btn-secondary text-sm">刪除</button>
         </div>
       )}
       {isAccountant && !structural && editing && (
         <div className="space-y-2">
-          <label className="block text-xs text-gray-500">標題<textarea className={inp} rows={2} value={title} onChange={(e) => setTitle(e.target.value)} /></label>
-          <label className="block text-xs text-gray-500">發生日<input type="date" className={inp} value={occurredOn} onChange={(e) => setOccurredOn(e.target.value)} /></label>
-          <label className="block text-xs text-gray-500">備註<input className={inp} value={note} onChange={(e) => setNote(e.target.value)} /></label>
-          <label className="block text-xs text-gray-500">說明<input className={inp} value={comment} onChange={(e) => setComment(e.target.value)} /></label>
+          <label className="block text-xs text-on-surface-variant">標題<textarea className={inp} rows={2} value={title} onChange={(e) => setTitle(e.target.value)} /></label>
+          <label className="block text-xs text-on-surface-variant">發生日<input type="date" className={inp} value={occurredOn} onChange={(e) => setOccurredOn(e.target.value)} /></label>
+          <label className="block text-xs text-on-surface-variant">備註<input className={inp} value={note} onChange={(e) => setNote(e.target.value)} /></label>
+          <label className="block text-xs text-on-surface-variant">說明<input className={inp} value={comment} onChange={(e) => setComment(e.target.value)} /></label>
           <div className="flex gap-2">
             <button type="button" disabled={busy || !title.trim()} onClick={save}
-              className="px-4 py-2 rounded border border-[#00FF41] text-[#00FF41] text-sm disabled:opacity-50">儲存</button>
+              className="btn-primary !min-h-10 text-sm">儲存</button>
             <Chip onClick={() => setEditing(false)}>取消</Chip>
           </div>
         </div>

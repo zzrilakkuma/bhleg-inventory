@@ -12,14 +12,14 @@ import { Card } from '../ui';
 export interface DupHint { transactionId: number; date: string; vendor: string; amount: number; reason: 'voucher' | 'vendor-amount' }
 
 const KIND_LABEL = { expense: '支出', income: '收入', transfer: '轉帳' } as const;
-const GUESS = 'text-yellow-400';
-const btn = 'flex-1 py-2 rounded border text-sm disabled:opacity-40';
+const GUESS = 'text-on-surface underline decoration-dotted underline-offset-4'; // 推測欄位：虛線底線，不靠顏色
+const btn = 'flex-1 !min-h-10 text-sm';
 
 export default function DraftCard({ draft: d, refs, snapshot, lastSettledOn, state, errors, dups, payableTitle, locked, onWrite, onSkip, onUnlink, onEdit }: {
   draft: Draft; refs: Refs; snapshot: Snapshot | null; lastSettledOn: string | null; state: CardState; errors: string[]; dups: DupHint[];
   payableTitle: string | null; locked: boolean; onWrite: () => void; onSkip: () => void; onUnlink: () => void; onEdit: () => void;
 }) {
-  const g = (...fields: string[]) => (fields.some((f) => d.guessed?.includes(f)) ? GUESS : 'text-gray-300');
+  const g = (...fields: string[]) => (fields.some((f) => d.guessed?.includes(f)) ? GUESS : 'text-on-surface');
   const name = <T extends { id: number }>(list: T[], id: number | null | undefined, key: (x: T) => string) => {
     const x = id == null ? undefined : list.find((i) => i.id === id);
     return x ? key(x) : '—';
@@ -50,15 +50,15 @@ export default function DraftCard({ draft: d, refs, snapshot, lastSettledOn, sta
         impact = rows.map((r) => `${r.label} ${fmtAmount(r.before)} → ${fmtAmount(r.after)}`).join('；') || '餘額不變';
       }
     } catch (e) {
-      impact = <span className="text-[#FF0055]">{e instanceof Error ? e.message : String(e)}</span>;
+      impact = <span className="text-error">！{e instanceof Error ? e.message : String(e)}</span>;
     }
   }
 
   return (
-    <Card className={state.status === 'skipped' ? 'opacity-50' : state.status === 'written' ? 'border-[#00FF41]/40' : ''}>
-      <div className="flex justify-between text-xs text-gray-500">
+    <Card className={state.status === 'skipped' ? 'opacity-50' : state.status === 'written' ? 'border-on-surface' : ''}>
+      <div className="flex justify-between text-xs text-on-surface-variant">
         <span>{KIND_LABEL[d.kind]} · <span className={g('date')}>{d.date.replaceAll('-', '/')}</span></span>
-        {warn && <span className="text-yellow-400" aria-label="有提醒">⚠</span>}
+        {warn && <span className="caution-label !mr-0 text-on-surface" aria-label="有提醒">注意</span>}
       </div>
 
       <div className="flex justify-between items-baseline gap-3 mt-1">
@@ -69,12 +69,12 @@ export default function DraftCard({ draft: d, refs, snapshot, lastSettledOn, sta
               : <span className={g('description')}>{d.description}</span>}</>}
           {d.kind === 'transfer' && <><span className={g('from')}>{slot(d.from)}</span> → <span className={g('to')}>{slot(d.to)}</span></>}
         </span>
-        <span className={`font-mono tabular-nums shrink-0 ${d.guessed?.includes('amount') ? GUESS : d.kind === 'income' ? 'text-[#00FF41]' : 'text-white'}`}>
+        <span className={`num shrink-0 ${d.guessed?.includes('amount') ? GUESS : d.kind === 'income' ? 'text-on-surface font-bold' : d.kind === 'expense' ? 'text-on-surface-variant' : 'text-on-surface'}`}>
           {d.kind === 'expense' ? '−' : d.kind === 'income' ? '+' : ''}{fmtAmount(d.amount)}
         </span>
       </div>
 
-      <div className="mt-2 space-y-0.5 text-sm text-gray-500">
+      <div className="mt-2 space-y-0.5 text-sm text-on-surface-variant">
         {d.kind === 'expense' && <>
           {d.advancerId != null
             ? <div>代墊 <span className={g('advancerId')}>{name(refs.advancers, d.advancerId, (a) => a.name)}（未請款）</span></div>
@@ -95,42 +95,42 @@ export default function DraftCard({ draft: d, refs, snapshot, lastSettledOn, sta
           {d.message?.trim() && <div>留言 <span className={g('message')}>{d.message}</span></div>}
         </>}
         {d.kind === 'transfer' && d.decisionRef && <div>依據 <span className={g('decisionRef')}>{d.decisionRef}</span></div>}
-        {d.notes && <div className="text-gray-400">{d.notes}</div>}
+        {d.notes && <div className="text-on-surface-variant">{d.notes}</div>}
         {impact && <div>影響：{impact}</div>}
       </div>
 
       {errors.length > 0 && (
-        <ul role="alert" className="mt-2 text-sm text-[#FF0055] list-disc pl-5">{errors.map((e) => <li key={e}>{e}</li>)}</ul>
+        <ul role="alert" className="mt-2 text-sm text-error list-none">{errors.map((e) => <li key={e}>！{e}</li>)}</ul>
       )}
-      {open && backdate && <p className="mt-1 text-sm text-yellow-400">⚠ {backdate}</p>}
+      {open && backdate && <p className="caution mt-2"><span className="caution-label">注意</span>{backdate}</p>}
       {dups.map((x) => (
-        <p key={x.transactionId} className="mt-1 text-sm text-yellow-400">
-          ⚠ {x.reason === 'voucher' ? `同憑證號碼已有一筆（#${x.transactionId}）`
+        <p key={x.transactionId} className="caution mt-2">
+          <span className="caution-label">注意</span>{x.reason === 'voucher' ? `同憑證號碼已有一筆（#${x.transactionId}）`
             : `${x.date.slice(5).replace('-', '/')} 已有${x.vendor} ${fmtAmount(x.amount)} 一筆`}
         </p>
       ))}
       {d.kind === 'expense' && d.payableId != null && (
-        <div className="mt-1 flex items-center justify-between gap-2 text-sm text-yellow-400">
-          <span>🔗 對應應付：{payableTitle ?? `#${d.payableId}`}</span>
-          {open && <button type="button" onClick={onUnlink} disabled={locked} className="shrink-0 px-2 py-1 rounded border border-[#333333] text-gray-400 text-xs disabled:opacity-40">取消對應</button>}
+        <div className="caution mt-2 flex items-center justify-between gap-2">
+          <span><span className="caution-label">注意</span>對應應付：{payableTitle ?? `#${d.payableId}`}</span>
+          {open && <button type="button" onClick={onUnlink} disabled={locked} className="btn-secondary shrink-0 !min-h-8 text-xs">取消對應</button>}
         </div>
       )}
 
       {state.status === 'written' && <>
-        <p className="mt-3 text-sm text-[#00FF41]">已寫入（交易 #{state.txId}）</p>
-        {state.warning && <p role="alert" className="mt-1 text-sm text-yellow-400">{state.warning}</p>}
+        <p className="mt-3 text-sm text-on-surface font-semibold">已寫入（交易 #{state.txId}）</p>
+        {state.warning && <p role="alert" className="caution mt-2"><span className="caution-label">注意</span>{state.warning}</p>}
       </>}
-      {state.status === 'skipped' && <p className="mt-3 text-sm text-gray-500">已略過</p>}
-      {state.status === 'failed' && <p role="alert" className="mt-3 text-sm text-[#FF0055]">寫入失敗：{state.error}</p>}
+      {state.status === 'skipped' && <p className="mt-3 text-sm text-on-surface-variant">已略過</p>}
+      {state.status === 'failed' && <p role="alert" className="error-banner mt-3">！寫入失敗：{state.error}</p>}
       {(open || state.status === 'writing') && (
         <div className="flex gap-2 mt-3">
           {!errors.length && (
-            <button type="button" onClick={onWrite} disabled={locked || state.status === 'writing'} className={`${btn} border-[#00FF41] text-[#00FF41]`}>
+            <button type="button" onClick={onWrite} disabled={locked || state.status === 'writing'} className={`btn-primary ${btn}`}>
               {state.status === 'writing' ? '寫入中...' : state.status === 'failed' ? '重試寫入' : '寫入'}
             </button>
           )}
-          <button type="button" onClick={onEdit} disabled={locked || state.status === 'writing'} className={`${btn} border-[#333333] text-gray-300`}>在表單中編輯</button>
-          <button type="button" onClick={onSkip} disabled={locked || state.status === 'writing'} className={`${btn} border-[#333333] text-gray-400`}>略過</button>
+          <button type="button" onClick={onEdit} disabled={locked || state.status === 'writing'} className={`btn-secondary ${btn}`}>在表單中編輯</button>
+          <button type="button" onClick={onSkip} disabled={locked || state.status === 'writing'} className={`btn-secondary ${btn} text-on-surface-variant`}>略過</button>
         </div>
       )}
     </Card>

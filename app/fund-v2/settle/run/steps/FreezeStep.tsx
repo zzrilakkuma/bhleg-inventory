@@ -23,10 +23,10 @@ export default function FreezeStep({
 
   return (
     <div>
-      <p className="text-sm text-gray-400 mb-3">步驟 2／4：凍存</p>
+      <p className="text-sm text-on-surface-variant mb-3">步驟 2／4：凍存</p>
       <Card>
         <div className="flex justify-between items-baseline gap-3">
-          <span className="text-sm text-gray-400">目前不凍結零用金</span>
+          <span className="text-sm text-on-surface-variant">目前不凍結零用金</span>
           <Amount value={main} size="lg" />
         </div>
       </Card>
@@ -40,7 +40,7 @@ export default function FreezeStep({
       <input inputMode="numeric" value={reserve} onChange={(e) => onReserve(digits(e.target.value))} className={inputCls} />
       <SectionLabel>共存前瞻預算</SectionLabel>
       <input inputMode="numeric" value={future} onChange={(e) => onFuture(digits(e.target.value))} className={inputCls} />
-      <p className="text-xs text-gray-500 mt-2">設定：零用金 × {pct}% = <span className="tabular-nums">{fmtAmount(charter.reserve)}</span>（各一筆）</p>
+      <p className="text-xs text-on-surface-variant mt-2">設定：零用金 × {pct}% = <span className="num">{fmtAmount(charter.reserve)}</span>（各一筆）</p>
 
       {zero && (
         <>
@@ -51,15 +51,16 @@ export default function FreezeStep({
 
       <Card className="mt-4">
         <div className="flex justify-between items-baseline gap-3">
-          <span className="text-sm text-gray-400">凍存後不凍結零用金</span>
+          <span className="text-sm text-on-surface-variant">凍存後不凍結零用金</span>
           <Amount value={main - r - f} size="lg" />
         </div>
-        {over && <p role="alert" className="text-[#FF0055] text-xs mt-1">凍存超過零用金</p>}
+        {over && <p role="alert" className="text-error text-xs mt-1">！凍存超過零用金</p>}
       </Card>
-      <p className="text-xs text-gray-500 mt-3">
-        章程：總餘款 {pct}%（小結 × {pct}% = <span className="tabular-nums">{fmtAmount(charterTotal)}</span>）
+      <p className={`mt-3 ${r !== charterTotal || f !== charterTotal ? 'caution text-xs' : 'text-xs text-on-surface-variant'}`}>
+        {r !== charterTotal || f !== charterTotal ? <span className="caution-label">注意</span> : null}
+        章程：總餘款 {pct}%（小結 × {pct}% = <span className="num">{fmtAmount(charterTotal)}</span>）
         {r !== charterTotal || f !== charterTotal
-          ? <>；本次與章程差：緊急 <span className="tabular-nums">{fmtAmount(r - charterTotal)}</span>、前瞻 <span className="tabular-nums">{fmtAmount(f - charterTotal)}</span></>
+          ? <>；本次與章程差：緊急 <span className="num">{fmtAmount(r - charterTotal)}</span>、前瞻 <span className="num">{fmtAmount(f - charterTotal)}</span></>
           : null}
       </p>
       <StepNav onBack={onBack} onNext={onNext} disabled={!ok} />
