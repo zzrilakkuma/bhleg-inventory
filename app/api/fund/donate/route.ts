@@ -5,7 +5,7 @@ import { cookies } from 'next/headers';
 import { pickMonths } from '@/lib/fund-v2/donate-months';
 import { buildDonationTexts, type FundAccount, type FundHandler, type FundMember, type FundStorage } from '@/lib/fund';
 
-// 奉納表單的後端：登入的成員（首頁表單）或通關密語（公開表單）擇一通過，以 service role 寫入。
+// 首頁「繳奉納」的後端：必須登入，檢查後以 service role 寫入（一般成員沒有帳本寫入權限）。
 
 const adminClient = () => {
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -14,9 +14,6 @@ const adminClient = () => {
     auth: { autoRefreshToken: false, persistSession: false },
   });
 };
-
-const passphraseOk = (given: string | null | undefined) =>
-  (given ?? '').trim() === (process.env.FUND_FORM_PASSPHRASE ?? 'ppp');
 
 /** 有登入就回傳使用者 id，否則 null（只讀 cookie，不寫入）。 */
 const signedInUserId = async (): Promise<string | null> => {
@@ -32,7 +29,7 @@ const signedInUserId = async (): Promise<string | null> => {
 export async function GET(req: NextRequest) {
   // 看到表單內容之前先驗通關密語（密語放 header，不放網址）
   const userId = await signedInUserId();
-  if (!userId && !passphraseOk(req.headers.get('x-fund-passphrase'))) return NextResponse.json({ error: '通關密語錯誤' }, { status: 403 });
+  if (!userId) return NextResponse.json({ error: '請先登入' }, { status: 401 });
 
   const supabase = adminClient();
   if (!supabase) return NextResponse.json({ error: '伺服器尚未設定 SUPABASE_SERVICE_ROLE_KEY' }, { status: 500 });
@@ -57,7 +54,6 @@ export async function GET(req: NextRequest) {
 }
 
 interface Body {
-  passphrase: string;
   memberId: number;
   payerMemberId?: number | null;
   date: string;
@@ -78,7 +74,7 @@ export async function POST(req: NextRequest) {
   try { body = await req.json(); } catch { return NextResponse.json({ error: '格式錯誤' }, { status: 400 }); }
 
   const userId = await signedInUserId();
-  if (!userId && !passphraseOk(body.passphrase)) return NextResponse.json({ error: '通關密語錯誤' }, { status: 403 });
+  if (!userId) return NextResponse.json({ error: '請先登入' }, { status: 401 });
 
   // ---- 驗證 ----
   const amount = Math.round(Number(body.amount));
@@ -90,7 +86,7 @@ export async function POST(req: NextRequest) {
   if (!['transfer', 'cash'].includes(body.paymentMethod)) return NextResponse.json({ error: '付款方式錯誤' }, { status: 400 });
   if (body.paymentMethod === 'transfer' && !/^\d{5}$/.test(body.last5 ?? '')) return NextResponse.json({ error: '末五碼必須是 5 位數字' }, { status: 400 });
   if (body.paymentMethod === 'cash' && !body.handlerId) return NextResponse.json({ error: '請選擇經手人' }, { status: 400 });
-  // 涵蓋月份：首頁表單可選；公開表單不填，以奉納日期所在月份為準
+  // 涵蓋月份：沒給就以奉納日期所在月份為準
   const months = pickMonths(body.months, body.date);
   if (!months) return NextResponse.json({ error: '月份格式錯誤' }, { status: 400 });
 
