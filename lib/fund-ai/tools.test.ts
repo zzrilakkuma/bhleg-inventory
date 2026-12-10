@@ -190,8 +190,15 @@ test('propose_entries: valid non-donation sources accepted, bogus source rejecte
   const r = JSON.parse((await runTool('propose_entries', { entries: ['event', 'inkind', 'kitchen', 'reinject', 'refund', 'interest', 'salon', 'other'].map((s) => inc(s, s)).concat([inc('bad', 'income')]) }, c)).content);
   assert.equal(r.accepted.length, 8);
   assert.deepEqual(r.rejected.map((x: any) => x.id), ['bad']);
-  const src = (TOOL_DEFS[6].input_schema as any).properties.entries.items.properties.source.enum;
-  assert.ok(src.includes('event') && !src.includes('loan') && !src.includes('income'));
+  const src: string = (TOOL_DEFS[6].input_schema as any).properties.entries.items.properties.source.description;
+  assert.ok(src.includes('event') && !src.includes('loan') && !/\bincome\b/.test(src.replace('僅 income 用', '')));
+  // strict 驗證：任何 enum 都不能跟 type 陣列放在一起（Anthropic 回 400 invalid schema）
+  const walk = (n: any): void => {
+    if (!n || typeof n !== 'object') return;
+    if (Array.isArray(n.enum)) assert.ok(typeof n.type === 'string', `enum with type ${JSON.stringify(n.type)}`);
+    Object.values(n).forEach(walk);
+  };
+  TOOL_DEFS.forEach((d) => walk(d.input_schema));
 });
 
 test('query_totals pages past 1000 rows and counts refund-type income', async () => {

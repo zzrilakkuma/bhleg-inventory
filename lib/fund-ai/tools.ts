@@ -25,6 +25,10 @@ const S = (nullable = false) => ({ type: nullable ? ['string', 'null'] : 'string
 const I = (nullable = false) => ({ type: nullable ? ['integer', 'null'] : 'integer' });
 const obj = (properties: Record<string, unknown>) =>
   ({ type: 'object', properties, required: Object.keys(properties), additionalProperties: false });
+// 可為 null 的列舉：Anthropic 的 strict 驗證不接受 type:['string','null'] 搭配 enum（400 invalid schema），
+// 所以只宣告可為 null 的字串、在 description 列出可用值；validateDraft 會擋掉清單外的值。
+const E = (values: readonly string[], description = '') =>
+  ({ type: ['string', 'null'], description: `${description}${description ? '；' : ''}只能是 ${values.join(' / ')} 或 null` });
 const ref = obj({ kind: { type: 'string', enum: ['storage', 'account'] }, id: I() });
 
 const entryProps: Record<string, unknown> = {
@@ -35,9 +39,9 @@ const entryProps: Record<string, unknown> = {
   vendor: S(true), description: S(true), storageId: I(true), advancerId: I(true), accountId: I(true),
   tags: { type: ['array', 'null'], items: { type: 'string' } },
   voucher: S(true), note: S(true), payableId: I(true),
-  source: { type: ['string', 'null'], enum: [...INCOME_SOURCES, null], description: '僅 income 用' },
+  source: E(INCOME_SOURCES, '僅 income 用'),
   memberId: I(true), payerId: I(true),
-  method: { type: ['string', 'null'], enum: ['transfer', 'cash', null] },
+  method: E(['transfer', 'cash']),
   last5: S(true), handlerId: I(true),
   allocations: { type: ['array', 'null'], items: obj({ accountId: I(), amount: I() }) },
   months: { type: ['array', 'null'], items: { type: 'string' }, description: 'YYYY-MM' },

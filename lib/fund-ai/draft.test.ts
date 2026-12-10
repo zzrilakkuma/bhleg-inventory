@@ -143,6 +143,13 @@ test('validateDraft: income source enum membership', () => {
   assert.ok(validateDraft(inc({ source: 'loan' as never }), refs, today).includes('source 不支援借款'));
 });
 
+test('validateDraft: donation method must be transfer or cash', () => {
+  const don = (method: unknown) => validateDraft(inc({ source: 'donation', memberId: 7, last5: '12345', months: ['2026-12'], method: method as never }), refs, today);
+  assert.ok(!don('transfer').some((e) => e.startsWith('method')));
+  assert.ok(don('card').includes('method 奉納須為 transfer 或 cash'));
+  assert.ok(don(null).includes('method 奉納須為 transfer 或 cash'));
+});
+
 // I-1：草稿驗證與表單一致
 test('expense: reserve account, storage outside the account, blank vendor are rejected', () => {
   assert.ok(validateDraft(exp({ accountId: 6 }), refs, today).some((e) => e.startsWith('accountId')));
