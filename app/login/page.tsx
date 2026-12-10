@@ -37,7 +37,7 @@ const SafeWordInput = ({ value, onChange, required, autoComplete = "new-password
         onTouchStart={() => setIsPeeking(true)}
         onTouchEnd={() => setIsPeeking(false)}
         className="absolute inset-y-0 right-0 flex items-center justify-center h-full w-12 text-on-surface-variant hover:text-on-surface transition-colors"
-        aria-label="Show password"
+        aria-label="顯示密碼"
       >
         {isPeeking ? (
            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-6 h-6">
@@ -232,7 +232,7 @@ export default function LoginPage() {
                       
                       <div className="flex flex-col space-y-4">
                         <button type="button" disabled={isLoading} onClick={() => handleNext()} className="btn-primary w-full">
-                          {isLoading ? 'CHECKING...' : 'NEXT'}
+                          {isLoading ? '確認中…' : '下一步'}
                         </button>
                       </div>
                   </motion.div>
@@ -249,11 +249,11 @@ export default function LoginPage() {
                         <div className="flex flex-col space-y-4">
                             {isRegistering ? (
                                 <button type="button" onClick={() => handleNext()} className="btn-primary w-full">
-                                  NEXT
+                                  下一步
                                 </button>
                             ) : (
                                <button type="submit" disabled={isLoading} className="btn-primary w-full">
-                                  {isLoading ? 'Verifying...' : 'AUTHENTICATE'}
+                                  {isLoading ? '登入中…' : '登入'}
                                 </button>
                             )}
                             
@@ -272,7 +272,7 @@ export default function LoginPage() {
                         
                         <div className="flex flex-col space-y-4">
                              <button type="submit" disabled={isLoading} className="btn-primary w-full">
-                                {isLoading ? 'Creating...' : 'REGISTER'}
+                                {isLoading ? '建立中…' : '註冊'}
                               </button>
                               
                               <div className="text-center">
