@@ -99,6 +99,7 @@ export function validateDraft(d: Draft, refs: Refs, today: string, snapshot?: Sn
       if (d.source === 'donation') {
         if (d.memberId == null) errs.push('memberId 奉納需要成員');
         if (!Array.isArray(d.months) || !d.months.length) errs.push('months 奉納至少需要一個月份');
+        if (d.method !== 'transfer' && d.method !== 'cash') errs.push('method 奉納須為 transfer 或 cash');
         if (d.method === 'cash' && d.handlerId == null) errs.push('handlerId 現金奉納需要經手人');
       }
     } else {
