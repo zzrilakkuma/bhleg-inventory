@@ -3,6 +3,8 @@ import { supabase } from './supabase-client.ts';
 import type { FundTransactionType, IncomeSource } from './fund.ts';
 import { insertTransactionWith } from './fund-insert.ts';
 
+export type TxSource = 'admin' | 'ai';
+
 export interface NewLine { account_id: number; storage_id: number; amount: number; label?: string | null }
 
 export interface NewTransaction {
@@ -25,7 +27,8 @@ export const insertTransaction = (
   tx: NewTransaction,
   lines: NewLine[],
   sub?: { table: string; row: Record<string, unknown> },
-): Promise<{ id: number }> => insertTransactionWith(supabase, tx, lines, sub);
+  source: TxSource = 'admin',
+): Promise<{ id: number }> => insertTransactionWith(supabase, tx, lines, sub, source);
 
 export const deleteTransaction = async (id: number) => {
   const { error } = await supabase.from('fund_transactions').delete().eq('id', id);

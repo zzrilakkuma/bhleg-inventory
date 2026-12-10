@@ -27,12 +27,17 @@ export const buildClaimWrites = (
 ): { tx: NewTransaction; lines: NewLine[]; claimedExpenseIds: number[] } | null => {
   if (!selected.length) return null;
   const main = mainOf(refs);
-  const lines: NewLine[] = selected.map((e) => ({
-    account_id: main.id, storage_id: storage.id, amount: -Math.abs(e.amount),
+  // 記帳時指定了請款存放（且仍可用）就從那裡出，否則用這次選的存放
+  const storageOf = (e: UnclaimedExpense) =>
+    (e.claim_storage_id != null ? refs.storages.find((s) => s.id === e.claim_storage_id && s.active) : undefined) ?? storage;
+  const used = selected.map(storageOf);
+  const lines: NewLine[] = selected.map((e, k) => ({
+    account_id: main.id, storage_id: used[k].id, amount: -Math.abs(e.amount),
     label: e.vendor ?? e.title.split('\n')[0],
   }));
   const sum = lines.reduce((s, l) => s + l.amount, 0);
-  const note = ['#代墊請款', ...lines.map((l) => `#${l.label} ${-l.amount}元`), storageOutTag(storage.name)].join('\n');
+  const outTags = [...new Set(used.map((s) => s.name))].map(storageOutTag);
+  const note = ['#代墊請款', ...lines.map((l) => `#${l.label} ${-l.amount}元`), ...outTags].join('\n');
   return {
     tx: { type: 'expense_claim', occurred_on: date, seq, title: `代墊請款（${selected.length} 筆）`, voucher: '#', note, amount: sum },
     lines,

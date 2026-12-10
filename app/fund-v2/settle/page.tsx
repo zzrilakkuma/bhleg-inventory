@@ -32,6 +32,7 @@ export default function SettlePage() {
   const role = useRole();
   const [data, setData] = useState<Data | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const [reload, setReload] = useState(0);
 
   const today = useMemo(() => new Date(), []);
   const curMonth = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}`;
@@ -55,7 +56,7 @@ export default function SettlePage() {
         donations: (don.data ?? []) as { member_id: number | null; months: string[] }[] });
     })().catch((e) => { if (alive) setErr(String(e?.message ?? e)); });
     return () => { alive = false; };
-  }, [curMonth, today]);
+  }, [curMonth, today, reload]);
 
   const isAccountant = role === 'accountant';
 
@@ -104,7 +105,8 @@ export default function SettlePage() {
       {!data && !err && <p className="text-gray-500 text-sm">載入中...</p>}
       {data && view && (
         <>
-          <TodoCard items={view.items} isAccountant={isAccountant} copyText={view.copyText} />
+          <TodoCard items={view.items} isAccountant={isAccountant} copyText={view.copyText}
+            refs={data.refs} unclaimed={data.unclaimed} onChanged={() => setReload((n) => n + 1)} />
           {isAccountant && (
             <Link href={`/fund-v2/settle/run?month=${startMonth}`}
               className="block w-full text-center rounded border border-[#00FF41] text-[#00FF41] bg-[rgba(0,255,65,0.1)] py-3 font-semibold">

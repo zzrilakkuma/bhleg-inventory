@@ -30,33 +30,43 @@ export type LiveCounts ={ transactions: number; payables: number }
 export async function countLiveRows(client: SupabaseClient): Promise<LiveCounts> {
   const tx = await client.from('fund_transactions').select('id', { count: 'exact', head: true }).neq('source', 'import')
   if (tx.error) throw new Error(`count live fund_transactions: ${tx.error.message}`)
+  // Fail closed: an unknown count must never read as "no live rows".
+  if (tx.count == null) throw new Error('count live fund_transactions: no count returned')
   const payables = check('select fund_payables', await client.from('fund_payables').select('id, note, created_by')) as Row[]
-  return { transactions: tx.count ?? 0, payables: payables.filter((p) => !isImportPayable(p as never)).length }
+  return { transactions: tx.count, payables: payables.filter((p) => !isImportPayable(p as never)).length }
 }
 
 export class LiveDataError extends Error {
   readonly counts: LiveCounts
+  /** true when live transactions exist: the ledger is locked and --wipe-live-data cannot override it. */
+  readonly locked: boolean
   constructor(counts: LiveCounts) {
-    super(`ledger holds live (non-import) rows: ${counts.transactions} fund_transactions, ${counts.payables} fund_payables; pass --wipe-live-data to delete them too`)
+    const locked = counts.transactions > 0
+    super(locked
+      ? `ledger is locked: ${counts.transactions} fund_transactions with source ≠ 'import' exist; --reset is refused (--wipe-live-data does not delete transactions)`
+      : `ledger holds ${counts.payables} live (non-import) fund_payables; pass --wipe-live-data to delete them too`)
     this.counts = counts
+    this.locked = locked
   }
 }
 
 /**
- * Deletes every ledger row (transactions cascade to lines and sub-tables), payables, pre-ledger loans.
- * Refuses (LiveDataError) when live rows exist unless `wipeLiveData`. Clears joined_at only where it still
+ * Deletes every imported ledger row (transactions cascade to lines and sub-tables), payables, pre-ledger loans.
+ * Always refuses (LiveDataError, locked) once any transaction with source ≠ 'import' exists: after cutover the
+ * ledger is live and must never be re-imported. Live (unmarked) payables are refused unless `wipeLiveData`.
+ * Transaction deletes are additionally filtered to source = 'import'. Clears joined_at only where it still
  * equals the date the import derives (`joinedAt`), so dates set by hand survive.
  */
 export async function resetLedger(client: SupabaseClient, opts: { joinedAt: Map<number, string>; wipeLiveData?: boolean }): Promise<LiveCounts> {
   const live = await countLiveRows(client)
-  if ((live.transactions || live.payables) && !opts.wipeLiveData) throw new LiveDataError(live)
+  if (live.transactions || (live.payables && !opts.wipeLiveData)) throw new LiveDataError(live)
   check('delete fund_payables', await client.from('fund_payables').delete().gte('id', 0))
   // The delete-guard trigger refuses a loan with repayments and a claimed expense whose claim is another
   // transaction, so remove repayments and claims first; the rest then deletes in one statement.
   for (const type of RESET_FIRST_TYPES) {
-    check(`delete fund_transactions ${type}`, await client.from('fund_transactions').delete().eq('type', type))
+    check(`delete fund_transactions ${type}`, await client.from('fund_transactions').delete().eq('source', 'import').eq('type', type))
   }
-  check('delete fund_transactions', await client.from('fund_transactions').delete().gte('id', 0))
+  check('delete fund_transactions', await client.from('fund_transactions').delete().eq('source', 'import'))
   check('delete pre-ledger fund_loans', await client.from('fund_loans').delete().is('transaction_id', null))
   for (const [memberId, joined] of opts.joinedAt) {
     check(`reset fund_members.joined_at ${memberId}`, await client.from('fund_members').update({ joined_at: null }).eq('id', memberId).eq('joined_at', joined))

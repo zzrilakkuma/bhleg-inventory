@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Plan, PlannedTx } from './plan.ts'
-import { isImportPayable, joinedAt, LiveDataError, remapPlan, resetLedger, resolveLoanRef, verifyImport, writePlan } from './write.ts'
+import { countLiveRows, isImportPayable, joinedAt, LiveDataError, remapPlan, resetLedger, resolveLoanRef, verifyImport, writePlan } from './write.ts'
 
 type Call = { table: string; op: string; rows?: Record<string, unknown>[]; patch?: Record<string, unknown>; filters: [string, unknown][] }
 
@@ -188,20 +188,36 @@ test('isImportPayable: marker or legacy import row (no note, no creator)', () =>
   assert.equal(isImportPayable({ note: '房租', created_by: null }), false)
 })
 
-test('resetLedger refuses (before deleting) when live rows exist, unless wipeLiveData', async () => {
+test('resetLedger refuses (before deleting) when live payables exist, unless wipeLiveData', async () => {
   const seed = {
-    fund_transactions: [{ id: 1, source: 'import' }, { id: 2, source: 'admin' }, { id: 3, source: 'admin' }],
+    fund_transactions: [{ id: 1, source: 'import' }],
     fund_payables: [{ id: 1, note: '[import]', created_by: null }, { id: 2, note: null, created_by: null }, { id: 3, note: '房租', created_by: 'u' }],
   }
   const { client, calls } = fakeClient(seed)
   const err = await resetLedger(client, { joinedAt: new Map() }).catch((e) => e)
   assert.ok(err instanceof LiveDataError)
-  assert.deepEqual(err.counts, { transactions: 2, payables: 1 })
+  assert.deepEqual(err.counts, { transactions: 0, payables: 1 })
   assert.equal(calls.filter((c) => c.op === 'delete' || c.op === 'update').length, 0)
 
   const wipe = fakeClient(seed)
-  assert.deepEqual(await resetLedger(wipe.client, { joinedAt: new Map(), wipeLiveData: true }), { transactions: 2, payables: 1 })
+  assert.deepEqual(await resetLedger(wipe.client, { joinedAt: new Map(), wipeLiveData: true }), { transactions: 0, payables: 1 })
   assert.deepEqual(wipe.calls.filter((c) => c.op === 'delete').map((c) => c.table), ['fund_payables', 'fund_transactions', 'fund_transactions', 'fund_transactions', 'fund_loans'])
+})
+
+test('resetLedger refuses when live transactions exist even with wipeLiveData', async () => {
+  const seed = {
+    fund_transactions: [{ id: 1, source: 'import' }, { id: 2, source: 'ai' }, { id: 3, source: 'form' }],
+    fund_payables: [{ id: 1, note: '[import]', created_by: null }],
+  }
+  for (const wipeLiveData of [false, true]) {
+    const { client, calls } = fakeClient(seed)
+    const err = await resetLedger(client, { joinedAt: new Map([[9, '2024-11-01']]), wipeLiveData }).catch((e) => e)
+    assert.ok(err instanceof LiveDataError, `wipeLiveData=${wipeLiveData}`)
+    assert.deepEqual(err.counts, { transactions: 2, payables: 0 })
+    assert.equal(err.locked, true)
+    assert.match(err.message, /source ≠ 'import'/)
+    assert.equal(calls.filter((c) => c.op === 'delete' || c.op === 'update').length, 0)
+  }
 })
 
 test('resetLedger with only import rows deletes and clears joined_at only where it equals the imported date', async () => {
@@ -210,7 +226,18 @@ test('resetLedger with only import rows deletes and clears joined_at only where 
   assert.deepEqual(calls.filter((c) => c.op === 'delete').map((c) => c.table), ['fund_payables', 'fund_transactions', 'fund_transactions', 'fund_transactions', 'fund_loans'])
   // repayments and claims go first so the delete-guard trigger never sees a loan with repayments
   assert.deepEqual(calls.filter((c) => c.op === 'delete' && c.table === 'fund_transactions').map((c) => c.filters),
-    [[['eq.type', 'repayment']], [['eq.type', 'expense_claim']], [['gte.id', 0]]])
+    [[['eq.source', 'import'], ['eq.type', 'repayment']], [['eq.source', 'import'], ['eq.type', 'expense_claim']], [['eq.source', 'import']]])
   const upd = calls.filter((c) => c.table === 'fund_members' && c.op === 'update')
   assert.deepEqual(upd.map((c) => [c.patch, c.filters]), [[{ joined_at: null }, [['eq.id', 9], ['eq.joined_at', '2024-11-01']]]])
+})
+
+test('countLiveRows fails closed when the transaction count comes back null', async () => {
+  const q: Record<string, unknown> = {}
+  Object.assign(q, {
+    select: () => q, neq: () => q,
+    then: (res: (v: unknown) => void) => res({ data: [], count: null, error: null }),
+  })
+  const client = { from: () => q } as unknown as SupabaseClient
+  await assert.rejects(countLiveRows(client), /count live fund_transactions/)
+  await assert.rejects(resetLedger(client, { joinedAt: new Map(), wipeLiveData: true }), /count live fund_transactions/)
 })

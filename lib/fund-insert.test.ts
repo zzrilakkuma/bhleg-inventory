@@ -36,3 +36,17 @@ test('insertTransactionWith: inserts non-zero lines with transaction_id', async 
   const l = calls.find((c) => c.table === 'fund_lines')!;
   assert.deepEqual(l.payload, [{ account_id: 1, storage_id: 2, amount: 5, transaction_id: 42 }]);
 });
+
+test('insertTransactionWith writes source ai when given', async () => {
+  const { client, calls } = fakeClient();
+  await insertTransactionWith(client as never, tx, [], undefined, 'ai');
+  const t = calls.find((c) => c.table === 'fund_transactions')!;
+  assert.equal((t.payload as { source: string }).source, 'ai');
+});
+
+test('insertTransactionWith defaults source to admin', async () => {
+  const { client, calls } = fakeClient();
+  await insertTransactionWith(client as never, tx, []);
+  const t = calls.find((c) => c.table === 'fund_transactions')!;
+  assert.equal((t.payload as { source: string }).source, 'admin');
+});

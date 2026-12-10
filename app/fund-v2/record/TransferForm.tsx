@@ -3,12 +3,15 @@
 import { useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
 import { supabase } from '@/lib/supabase-client';
-import { insertTransaction } from '@/lib/fund-db';
+import { insertTransaction, type TxSource } from '@/lib/fund-db';
 import { fmtAmount } from '@/lib/fund';
 import type { Refs, Snapshot } from '@/lib/fund-v2/api';
 import { emergencyDecisionRef, getEmergencies, openEmergency, type Emergency } from '@/lib/fund-v2/emergency';
+import { backdateWarning } from '@/lib/fund-v2/ledger';
 import { nextSeq } from '@/lib/fund-v2/seq';
 import { afterTransfer, buildTransferWrite, slotsFrom, validateTransfer } from '@/lib/fund-v2/transfer';
+import type { TransferDraft } from '@/lib/fund-ai/draft';
+import { transferFormState } from '@/lib/fund-ai/prefill';
 import { Amount, Card, Chip, SectionLabel } from '../ui';
 
 const today = () => {
@@ -18,13 +21,19 @@ const today = () => {
 const inputCls = 'w-full bg-black border border-[#333333] rounded px-3 py-2 text-white text-base focus:border-[#00FF41] outline-none';
 const keyOf = (s: { kind: string; id: number }) => `${s.kind}:${s.id}`;
 
-export default function TransferForm({ refs, snapshot, onSaved }: { refs: Refs; snapshot: Snapshot | null; onSaved: () => void }) {
+export default function TransferForm({ refs, snapshot, lastSettledOn = null, onSaved, draft, source }: {
+  refs: Refs; snapshot: Snapshot | null; lastSettledOn?: string | null; onSaved: (r?: { txId: number; warning: string | null }) => void;
+  draft?: TransferDraft; source?: TxSource;
+}) {
   const slots = useMemo(() => slotsFrom(snapshot, refs), [snapshot, refs]);
-  const [fromKey, setFromKey] = useState<string | null>(null);
-  const [toKey, setToKey] = useState<string | null>(null);
-  const [amount, setAmount] = useState('');
+  const [init] = useState(() => (draft ? transferFormState(draft, today()) : null)); // 草稿只在 mount 時讀
+  const [fromKey, setFromKey] = useState<string | null>(init?.fromKey ?? null);
+  const [toKey, setToKey] = useState<string | null>(init?.toKey ?? null);
+  const [amount, setAmount] = useState(init?.amount ?? '');
   const [amtTouched, setAmtTouched] = useState(false);
-  const [ref, setRef] = useState('');
+  const [ref, setRef] = useState(init?.ref ?? '');
+  // 表單本身記當天；只有從草稿帶入時沿用草稿日期（存檔一次後回到當天）
+  const [draftDate, setDraftDate] = useState<string | null>(init?.date ?? null);
   const [busy, setBusy] = useState(false);
   const [emergency, setEmergency] = useState<Emergency | null>(null);
 
@@ -58,15 +67,15 @@ export default function TransferForm({ refs, snapshot, onSaved }: { refs: Refs; 
     if (!ready || busy || !from || !to) return;
     setBusy(true);
     try {
-      const date = today();
+      const date = draftDate ?? today();
       const { data, error: e } = await supabase.from('fund_transactions').select('occurred_on, seq').eq('occurred_on', date);
       if (e) throw e;
       const seq = nextSeq((data ?? []) as { occurred_on: string; seq: number }[], date);
       const w = buildTransferWrite(from, to, amt, date, refs, needRef ? ref : undefined, seq);
-      await insertTransaction(w.tx, w.lines);
+      const saved = await insertTransaction(w.tx, w.lines, undefined, source ?? 'admin');
       toast.success('已記下');
-      setFromKey(null); setToKey(null); setAmount(''); setAmtTouched(false); setRef('');
-      onSaved();
+      setFromKey(null); setToKey(null); setAmount(''); setAmtTouched(false); setRef(''); setDraftDate(null);
+      onSaved({ txId: saved.id, warning: null });
     } catch (e: any) {
       toast.error(e?.message ?? '寫入失敗');
     } finally { setBusy(false); }
@@ -98,6 +107,14 @@ export default function TransferForm({ refs, snapshot, onSaved }: { refs: Refs; 
         <>
           <SectionLabel>依據（第幾次會議）</SectionLabel>
           <input value={ref} onChange={(e) => setRef(e.target.value)} className={inputCls} />
+        </>
+      )}
+
+      {draftDate && (
+        <>
+          <SectionLabel>日期</SectionLabel>
+          <input type="date" value={draftDate} max={today()} onChange={(e) => setDraftDate(e.target.value || today())} className={inputCls} />
+          {(() => { const w = backdateWarning(draftDate, lastSettledOn); return w ? <p className="text-xs text-yellow-400 mt-1">⚠ {w}</p> : null; })()}
         </>
       )}
 

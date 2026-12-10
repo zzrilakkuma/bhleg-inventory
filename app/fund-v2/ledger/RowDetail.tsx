@@ -1,12 +1,15 @@
 "use client";
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 import { formatSnapshot, SUBTYPE_LABEL } from '@/lib/fund';
 import { updateTransaction, deleteTransaction } from '@/lib/fund-db';
 import type { LedgerRow, Refs } from '@/lib/fund-v2/api';
 import { buildEditPatch, dateOf, deleteErrorText } from '@/lib/fund-v2/ledger';
 import { Chip } from '../ui';
+import { supabase } from '@/lib/supabase-client';
+import { compressImageBlob } from '@/lib/fund-ai/image';
+import { removeVoucherPhoto, uploadVoucherPhoto, voucherPhotoUrl, VOUCHER_MAX_BYTES } from '@/lib/fund-v2/voucher-photo';
 
 const CLAIM_LABEL: Record<string, string> = { unclaimed: '待請款', claimed: '已請款', waived: '放棄請款' };
 
@@ -19,6 +22,42 @@ export default function RowDetail({ row, refs, isAccountant, onChanged }: {
   const [note, setNote] = useState(row.note ?? '');
   const [comment, setComment] = useState(row.comment ?? '');
   const [busy, setBusy] = useState(false);
+  // 支出的憑證照片：展開時才去讀路徑與簽名網址
+  const isExpense = row.type === 'expense';
+  const [photo, setPhoto] = useState<{ path: string; url: string } | null>(null);
+  const [photoBusy, setPhotoBusy] = useState(false);
+  const photoInput = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (!isExpense) return;
+    let alive = true;
+    (async () => {
+      const { data, error } = await supabase.from('fund_expenses').select('photo_path').eq('transaction_id', row.id).maybeSingle();
+      if (error || !data?.photo_path) return;
+      const url = await voucherPhotoUrl(supabase, data.photo_path);
+      if (alive) setPhoto({ path: data.photo_path, url });
+    })().catch((e) => console.warn('讀取憑證照片失敗', e));
+    return () => { alive = false; };
+  }, [isExpense, row.id]);
+  const addPhoto = async (file: File | undefined) => {
+    if (!file) return;
+    setPhotoBusy(true);
+    let path: string | null = null;
+    try {
+      const blob = await compressImageBlob(file, VOUCHER_MAX_BYTES);
+      path = await uploadVoucherPhoto(supabase, blob, dateOf(row));
+      const { data, error } = await supabase.from('fund_expenses').update({ photo_path: path })
+        .eq('transaction_id', row.id).select('transaction_id');
+      if (error || !data?.length) throw new Error(error?.message ?? '找不到這筆支出');
+      const old = photo?.path;
+      setPhoto({ path, url: await voucherPhotoUrl(supabase, path) });
+      path = null;
+      if (old) await removeVoucherPhoto(supabase, old);
+      toast.success('已存憑證照片');
+    } catch (e) {
+      if (path) await removeVoucherPhoto(supabase, path);
+      toast.error(e instanceof Error ? e.message : '照片上傳失敗');
+    } finally { setPhotoBusy(false); if (photoInput.current) photoInput.current.value = ''; }
+  };
 
   const structural = ['settlement', 'opening', 'reset', 'group_summary'].includes(row.type);
   const snapText = formatSnapshot({ accounts: row.accounts, storages: row.storages, total: row.total }, refs?.accounts ?? [], refs?.storages ?? []);
@@ -39,7 +78,11 @@ export default function RowDetail({ row, refs, isAccountant, onChanged }: {
     const extra = row.type === 'expense_claim' ? '\n刪除後，這筆請款涵蓋的代墊會回到待請款。' : '';
     if (!window.confirm(`確定刪除「${row.title.split('\n')[0]}」？此操作無法復原。${extra}`)) return;
     setBusy(true);
-    try { await deleteTransaction(row.id); toast.success('已刪除'); onChanged(); }
+    try {
+      await deleteTransaction(row.id);
+      if (photo) await removeVoucherPhoto(supabase, photo.path);
+      toast.success('已刪除'); onChanged();
+    }
     catch (e) { toast.error(deleteErrorText(e)); } finally { setBusy(false); }
   };
 
@@ -64,6 +107,26 @@ export default function RowDetail({ row, refs, isAccountant, onChanged }: {
           {row.comment && <div className="text-gray-400 whitespace-pre-wrap">說明：{row.comment}</div>}
           {row.date_note && <div className="text-gray-500 text-xs">{row.date_note}</div>}
         </>
+      )}
+      {isExpense && (photo || isAccountant) && (
+        <div className="flex items-center gap-3">
+          {photo && (
+            <a href={photo.url} target="_blank" rel="noreferrer" aria-label="開啟憑證照片">
+              {/* eslint-disable-next-line @next/next/no-img-element -- Supabase 簽名網址 */}
+              <img src={photo.url} alt="憑證照片" className="w-20 h-20 object-cover rounded border border-[#333333]" />
+            </a>
+          )}
+          {isAccountant && (
+            <>
+              <button type="button" disabled={photoBusy} onClick={() => photoInput.current?.click()}
+                className="py-2 text-sm text-gray-300 underline underline-offset-4 disabled:opacity-40">
+                {photoBusy ? '上傳中...' : photo ? '換照片' : '📷 補憑證照片'}
+              </button>
+              <input ref={photoInput} type="file" accept="image/*" capture="environment" className="hidden"
+                onChange={(e) => addPhoto(e.target.files?.[0])} />
+            </>
+          )}
+        </div>
       )}
       <pre className="text-xs text-gray-400 whitespace-pre-wrap font-mono tabular-nums">{snapText}</pre>
       {isAccountant && !structural && !editing && (

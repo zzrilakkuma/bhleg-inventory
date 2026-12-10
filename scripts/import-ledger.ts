@@ -1,9 +1,11 @@
 // 匯入總表流水帳。
 // 用法：node --experimental-strip-types --env-file=.env.local scripts/import-ledger.ts (--dry-run | --reset [--wipe-live-data]) [--csv=PATH] [--until=ROW] [--allow-fix]
 //   --dry-run         只規劃、印出摘要，不寫入。
-//   --reset           刪除全部流水帳（交易、應付、帳前借款）後重新匯入，並以 CSV 快照逐列驗證。
-//                     若資料庫已有非匯入資料（source ≠ 'import' 的交易、未標 [import] 的應付）則拒絕（exit 2）。
-//   --wipe-live-data  搭配 --reset：連非匯入資料一併刪除。
+//   --reset           刪除全部流水帳（匯入的交易、應付、帳前借款）後重新匯入，並以 CSV 快照逐列驗證。
+//                     鎖：資料庫只要有任何 source ≠ 'import' 的交易（表單、管理、AI 寫入），一律拒絕（exit 2），
+//                     加 --wipe-live-data 也一樣——切換日之後帳本以資料庫為準，不再整本重匯。
+//                     有未標 [import] 的應付時也拒絕（exit 2），除非加 --wipe-live-data。
+//   --wipe-live-data  搭配 --reset：連未標 [import] 的應付一併刪除（不會刪交易）。
 import { readFileSync } from 'node:fs'
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import { fetchAllTransactions } from '../lib/fund-fetch.ts'
@@ -122,13 +124,18 @@ async function main() {
     count(s, 'fund_payables'),
     count(s, 'fund_loans', { isNull: 'transaction_id' }),
   ])
-  console.log(`reset: deleting ${txCount} fund_transactions, ${payableCount} fund_payables, ${preLoanCount} pre-ledger fund_loans`)
   try {
     const live = await resetLedger(s, { joinedAt: joinedAt(plan), wipeLiveData: flag('wipe-live-data') })
-    if (live.transactions || live.payables) console.log(`reset: --wipe-live-data deleted ${live.transactions} live fund_transactions, ${live.payables} live fund_payables`)
+    // Counts were taken before deleting; print them only once the lock check has passed.
+    console.log(`reset: deleted ${txCount} fund_transactions, ${payableCount} fund_payables, ${preLoanCount} pre-ledger fund_loans`)
+    if (live.payables) console.log(`reset: --wipe-live-data deleted ${live.payables} live fund_payables`)
   } catch (e) {
     if (!(e instanceof LiveDataError)) throw e
-    console.error(`ABORT before deleting: 已有非匯入資料 ${e.counts.transactions} 筆 fund_transactions（source ≠ 'import'）、${e.counts.payables} 筆 fund_payables（未標 [import]）；確定要一併刪除請加 --wipe-live-data。`)
+    if (e.locked) {
+      console.error(`ABORT before deleting: 帳本已上線鎖定——有 ${e.counts.transactions} 筆 fund_transactions 不是匯入的（source ≠ 'import'）。--reset 一律拒絕，--wipe-live-data 也不會刪交易。`)
+    } else {
+      console.error(`ABORT before deleting: 已有 ${e.counts.payables} 筆 fund_payables 未標 [import]；確定要一併刪除請加 --wipe-live-data。`)
+    }
     process.exit(2)
   }
   const { inserted, plan: written } = await writePlan(s, plan)
