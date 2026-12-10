@@ -1,57 +1,35 @@
 "use client";
 
-import { useEffect, useRef, useState } from 'react';
-import { AnimatePresence, animate, motion, useAnimationControls, useIsPresent, useReducedMotion } from 'framer-motion';
+import { useEffect } from 'react';
+import { AnimatePresence, motion, useIsPresent } from 'framer-motion';
 import { fmtAmount } from '@/lib/fund';
-import { DURATION, EASE_OUT, SPRING_PRESS, TAP_SCALE } from '@/lib/motion';
+import { DURATION, EASE_IN, EASE_OUT } from '@/lib/motion';
 
 export function Amount({ value, kind, size = 'base' }: {
   value: number; kind?: 'in' | 'out' | 'neutral'; size?: 'sm' | 'base' | 'lg' | 'xl';
 }) {
-  const color = value < 0 ? 'text-[#FF0055]' : kind === 'in' ? 'text-[#00FF41]' : kind === 'neutral' ? 'text-gray-400' : 'text-white';
-  const sz = { sm: 'text-sm', base: 'text-base', lg: 'text-xl font-semibold', xl: 'text-3xl font-bold' }[size];
-  const display = useRollingNumber(value);
-  return <span className={`font-mono tabular-nums ${sz} ${color}`}>{fmtAmount(display)}</span>;
-}
-
-/** 值變動時從目前顯示的數字滾到新值；首次掛載與「減少動態效果」時直接顯示。 */
-function useRollingNumber(value: number): number {
-  const [display, setDisplay] = useState(value);
-  const shown = useRef(value);
-  const reduce = useReducedMotion();
-  // 減少動態效果時直接同步（render 期間調整 state，避免停留在舊數字）
-  if (reduce && display !== value) setDisplay(value);
-  useEffect(() => {
-    if (shown.current === value) return;
-    if (reduce) { shown.current = value; return; }
-    const controls = animate(shown.current, value, {
-      duration: DURATION.number, ease: EASE_OUT,
-      onUpdate: (v) => { shown.current = v; setDisplay(Math.round(v)); },
-      onComplete: () => { shown.current = value; setDisplay(value); },
-    });
-    return () => controls.stop();
-  }, [value, reduce]);
-  return display;
+  // 收支不靠顏色：收入骨白加粗加「+」，支出次要字加「−」。金額不做跳號動畫。
+  const negative = value < 0;
+  const income = !negative && kind === 'in' && value > 0;
+  const tone = negative || kind === 'out' ? 'text-on-surface-variant font-normal'
+    : income ? 'text-on-surface font-bold'
+    : kind === 'neutral' ? 'text-on-surface-variant' : 'text-on-surface';
+  const sz = { sm: 'text-sm', base: 'text-base', lg: 'text-xl font-semibold', xl: 'font-brand text-[40px] leading-[48px] font-bold' }[size];
+  const text = negative ? `\u2212${Math.abs(value).toLocaleString()}` : `${income ? '+' : ''}${fmtAmount(value)}`;
+  return <span className={`num ${sz} ${tone}`}>{text}</span>;
 }
 
 export function Card({ children, className = '' }: { children: React.ReactNode; className?: string }) {
-  return <div className={`rounded border border-[#333333] bg-[#0a0a0a] p-4 ${className}`}>{children}</div>;
+  return <div className={`border border-outline bg-surface p-4 ${className}`}>{children}</div>;
 }
 
 export function Chip({ on, onClick, children }: { on?: boolean; onClick?: () => void; children: React.ReactNode }) {
-  const pulse = useAnimationControls();
-  const wasOn = useRef(on);
-  useEffect(() => {
-    if (on && !wasOn.current) pulse.start({ scale: [null, 1.06, 1], transition: { duration: DURATION.base, ease: EASE_OUT } });
-    wasOn.current = on;
-  }, [on, pulse]);
   return (
-    <motion.button type="button" onClick={onClick} aria-pressed={on === undefined ? undefined : on}
-      animate={pulse} whileTap={{ scale: TAP_SCALE, transition: SPRING_PRESS }}
-      className={`px-3 py-2 rounded border text-sm transition-colors ${
-        on ? 'border-[#00FF41] text-[#00FF41] bg-[rgba(0,255,65,0.1)]' : 'border-[#333333] text-gray-400 hover:border-[#555555]'}`}>
+    <button type="button" onClick={onClick} aria-pressed={on === undefined ? undefined : on}
+      className={`min-h-10 px-3 border text-sm transition-colors duration-150 ${
+        on ? 'border-primary bg-primary text-on-primary font-semibold' : 'border-outline text-on-surface hover:bg-on-surface/8 active:bg-surface-container'}`}>
       {children}
-    </motion.button>
+    </button>
   );
 }
 
@@ -65,24 +43,22 @@ export function Sheet({ open, onClose, title, 'aria-label': ariaLabel, children 
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [open, onClose]);
-  const desktop = useIsDesktop();
-  const hidden = desktop ? { opacity: 0, scale: 0.96 } : { y: '100%' };
   return (
     <AnimatePresence>
       {open && (
         <SheetLayer>
-          <motion.div className="absolute inset-0 bg-black/70" onClick={onClose}
-            initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-            transition={{ duration: DURATION.base }} />
+          <motion.div className="absolute inset-0 bg-scrim" onClick={onClose}
+            initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: DURATION.fast, ease: EASE_IN } }}
+            transition={{ duration: DURATION.slow, ease: EASE_OUT }} />
           <motion.div role="dialog" aria-modal="true" aria-label={ariaLabel ?? title}
-            initial={hidden} animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ ...hidden, transition: { duration: DURATION.base, ease: EASE_OUT } }}
+            initial={{ opacity: 0 }} animate={{ opacity: 1 }}
+            exit={{ opacity: 0, transition: { duration: DURATION.fast, ease: EASE_IN } }}
             transition={{ duration: DURATION.slow, ease: EASE_OUT }}
-            className="relative w-full md:max-w-lg max-h-[85vh] overflow-y-auto rounded-t-xl md:rounded-xl border border-[#333333] bg-[#0a0a0a] p-4 pb-8">
+            className="relative w-full md:max-w-lg max-h-[85vh] overflow-y-auto border border-on-surface bg-surface-container p-4 pb-8">
             <div className="flex items-start justify-between gap-3 mb-3">
-              {title ? <h2 className="text-base font-semibold text-white">{title}</h2> : <span />}
+              {title ? <h2 className="font-brand text-lg font-bold tracking-[0.12em] text-on-surface">{title}</h2> : <span />}
               <button type="button" onClick={onClose} autoFocus
-                className="shrink-0 px-3 py-1 rounded border border-[#333333] text-sm text-gray-400 hover:text-white">關閉</button>
+                className="shrink-0 min-h-10 px-3 border border-outline text-sm text-on-surface hover:bg-on-surface/8 active:bg-surface-container-high">關閉</button>
             </div>
             {children}
           </motion.div>
@@ -102,19 +78,6 @@ function SheetLayer({ children }: { children: React.ReactNode }) {
   );
 }
 
-/** md 斷點（768px）以上為桌面；首次 render 預設 false。 */
-function useIsDesktop() {
-  const [desktop, setDesktop] = useState(false);
-  useEffect(() => {
-    const mq = window.matchMedia('(min-width: 768px)');
-    const update = () => setDesktop(mq.matches);
-    update();
-    mq.addEventListener('change', update);
-    return () => mq.removeEventListener('change', update);
-  }, []);
-  return desktop;
-}
-
 export function SectionLabel({ children }: { children: React.ReactNode }) {
-  return <div className="text-xs text-gray-500 mb-2 mt-4">{children}</div>;
+  return <div className="text-xs text-on-surface-variant mb-2 mt-4">{children}</div>;
 }

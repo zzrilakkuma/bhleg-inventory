@@ -5,11 +5,12 @@ import { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { Chip } from '@/app/fund-v2/ui';
-import { DURATION, EASE_OUT } from '@/lib/motion';
+import Seal from '@/components/Seal';
+import { DURATION, EASE_IN, EASE_OUT } from '@/lib/motion';
 import { MONTHLY_CAP, STANDARD_AMOUNT, monthLabel, monthsLabel, todayISO, type FundHandler, type FundMember } from '@/lib/fund';
 
-const inputCls = 'w-full bg-black border border-[#6b7280] rounded px-3 py-2 text-white text-base focus:border-[#00FF41] outline-none';
-const Label = ({ children }: { children: React.ReactNode }) => <div className="text-xs text-gray-400 mb-2 mt-4">{children}</div>;
+const inputCls = 'field';
+const Label = ({ children }: { children: React.ReactNode }) => <div className="text-sm text-on-surface-variant mb-1 mt-4 first:mt-0">{children}</div>;
 
 const shiftMonth = (ym: string, d: number) => {
   const [y, m] = ym.split('-').map(Number);
@@ -102,19 +103,26 @@ export default function DonateCard({ supabase }: { supabase: SupabaseClient }) {
   const again = () => { setDone(null); setMonths([]); };
 
   return (
-    <section aria-labelledby="donate-title" className="rounded border border-[#00FF41] bg-[#0a0a0a] p-4">
-      <h2 id="donate-title" className="text-lg font-semibold text-white">繳奉納</h2>
+    <section aria-labelledby="donate-title" className="plate">
+      <Seal />
+      <div className="plate-head">
+        <p className="caps">Offering · 公基金</p>
+        <h2 id="donate-title" className="plate-title text-on-surface">繳奉納</h2>
+      </div>
       <AnimatePresence mode="wait" initial={false}>
         {done ? (
-          <motion.div key="done" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -4 }}
-            transition={{ duration: DURATION.slow, ease: EASE_OUT }} className="py-4" role="status">
-            <p className="text-[#00FF41] text-lg">已記下 {monthsLabel(done.months)} 奉納 {done.amount.toLocaleString()}</p>
-            <p className="text-sm text-gray-300 mt-1">{done.name} 今年已繳 {done.yearCount} 個月</p>
-            <button type="button" onClick={again} className="mt-4 py-2 text-sm text-gray-300 underline underline-offset-4">再記一筆</button>
+          <motion.div key="done" initial={{ opacity: 0 }} animate={{ opacity: 1 }}
+            exit={{ opacity: 0, transition: { duration: DURATION.fast, ease: EASE_IN } }}
+            transition={{ duration: DURATION.slow, ease: EASE_OUT }} className="py-4 flex flex-col items-center text-center gap-2" role="status">
+            <p className="font-brand font-bold text-[22px] leading-7 tracking-[0.12em] text-on-surface">已記下 {monthsLabel(done.months)} 奉納 <span className="num">{done.amount.toLocaleString()}</span></p>
+            <p className="text-sm text-on-surface-variant">{done.name} 今年已繳 {done.yearCount} 個月</p>
+            <button type="button" onClick={again} className="mt-2 py-2 text-sm font-semibold text-on-surface underline underline-offset-4">再記一筆</button>
           </motion.div>
         ) : (
-          <motion.div key="form" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: DURATION.fast }}>
-            {loadErr && <p className="text-sm text-[#FF0055] mt-2">{loadErr}</p>}
+          <motion.div key="form" initial={{ opacity: 0 }} animate={{ opacity: 1 }}
+            exit={{ opacity: 0, transition: { duration: DURATION.fast, ease: EASE_IN } }}
+            transition={{ duration: DURATION.slow, ease: EASE_OUT }}>
+            {loadErr && <p role="alert" className="error-banner mb-2">！{loadErr}</p>}
 
             <Label>我是</Label>
             <select value={memberId ?? ''} onChange={(e) => setMemberId(e.target.value ? Number(e.target.value) : null)} className={inputCls}>
@@ -124,12 +132,12 @@ export default function DonateCard({ supabase }: { supabase: SupabaseClient }) {
 
             <Label>金額</Label>
             <div className="flex gap-2">
-              <input inputMode="numeric" value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^\d]/g, ''))} className={inputCls} aria-label="金額" />
+              <input inputMode="numeric" value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^\d]/g, ''))} className={`${inputCls} num font-brand font-bold text-[22px]`} aria-label="金額" />
               <Chip on={amt === STANDARD_AMOUNT * Math.max(months.length, 1)} onClick={() => setAmount(String(STANDARD_AMOUNT * Math.max(months.length, 1)))}>
                 {(STANDARD_AMOUNT * Math.max(months.length, 1)).toLocaleString()}
               </Chip>
             </div>
-            {overCap && <p className="text-xs text-yellow-400 mt-1">平均每月超過 {MONTHLY_CAP.toLocaleString()}（章程上限），確定沒打錯嗎？</p>}
+            {overCap && <p className="caution mt-2"><span className="caution-label">注意</span>平均每月超過 {MONTHLY_CAP.toLocaleString()}（章程上限），確定沒打錯嗎？</p>}
 
             <Label>哪幾個月</Label>
             <div className="flex flex-wrap gap-2">
@@ -148,7 +156,7 @@ export default function DonateCard({ supabase }: { supabase: SupabaseClient }) {
             {method === 'transfer' ? (
               <>
                 <Label>匯款帳號末五碼</Label>
-                <input inputMode="numeric" maxLength={5} value={last5} onChange={(e) => setLast5(e.target.value.replace(/\D/g, ''))} className={inputCls} aria-label="匯款帳號末五碼" />
+                <input inputMode="numeric" maxLength={5} value={last5} onChange={(e) => setLast5(e.target.value.replace(/\D/g, ''))} className={`${inputCls} num`} aria-label="匯款帳號末五碼" />
               </>
             ) : (
               <>
@@ -159,14 +167,14 @@ export default function DonateCard({ supabase }: { supabase: SupabaseClient }) {
               </>
             )}
 
-            <p className="mt-5 text-sm min-h-5 text-gray-300">
+            <p className="mt-5 text-sm min-h-5 text-on-surface-variant">
               {missing.length ? `還缺：${missing.join('、')}`
                 : confirmDup ? `${monthsLabel(dupMonths)}已經登記過，再按一次會再記一筆`
                 : `${member?.nickname} ${monthsLabel(months)}奉納 ${amt.toLocaleString()}，送出直接入帳`}
             </p>
-            {err && <p className="text-sm text-[#FF0055]">{err}</p>}
+            {err && <p role="alert" className="text-sm text-error">！{err}</p>}
             <button type="button" disabled={missing.length > 0 || busy} onClick={submit}
-              className="w-full mt-2 py-3 rounded border border-[#00FF41] text-[#00FF41] text-base disabled:opacity-40 active:bg-[rgba(0,255,65,0.1)]">
+              className="btn-primary w-full mt-2">
               {busy ? '送出中...' : confirmDup ? '確定再記一筆' : '送出'}
             </button>
           </motion.div>
