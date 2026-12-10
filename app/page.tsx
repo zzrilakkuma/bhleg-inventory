@@ -104,12 +104,8 @@ export default function Home() {
         </motion.div>
 
         <motion.div {...enter(4)} className="space-y-6">
-        <MotionLink {...press} href="/fund" className="block py-4 px-4 rounded border border-[#333333] bg-[#0a0a0a] hover:border-[#00FF41] active:border-[#00FF41] active:bg-[rgba(0,255,65,0.05)] transition-colors duration-200 text-center">
-          <div className="text-sm text-white font-medium">公基金 流水帳</div>
-        </MotionLink>
-
         <MotionLink {...press} href="/fund-v2" className="block py-4 px-4 rounded border border-[#333333] bg-[#0a0a0a] hover:border-[#00FF41] active:border-[#00FF41] active:bg-[rgba(0,255,65,0.05)] transition-colors duration-200 text-center">
-          <div className="text-sm text-white font-medium">公基金 V2</div>
+          <div className="text-sm text-white font-medium">公基金</div>
         </MotionLink>
         </motion.div>
 

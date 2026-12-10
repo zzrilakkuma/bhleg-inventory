@@ -69,9 +69,9 @@ export default function LedgerList({ rows, refs, isAccountant, hasEarlier, onLoa
                   <button type="button" aria-expanded={open} onClick={() => setOpenId(open ? null : r.id)}
                     className="w-full text-left grid grid-cols-[3rem_1fr_auto_auto] md:grid-cols-[5rem_1fr_auto_auto] gap-x-3 items-baseline px-1 py-3 hover:bg-[#0f0f0f]">
                     <span className="text-xs text-gray-500 tabular-nums">{md(dateOf(r))}</span>
-                    <span className="min-w-0 text-sm text-white truncate">
-                      {s.title}
-                      {r.off_ledger && <span className="ml-2 text-[10px] px-1.5 py-0.5 rounded border border-amber-500/50 text-amber-400 align-middle">
+                    <span className="min-w-0 text-sm text-white">
+                      <span className="block truncate">{s.title}</span>
+                      {r.off_ledger && <span className="inline-block mt-1 text-xs px-1.5 py-0.5 rounded border border-amber-500/50 text-amber-400 whitespace-nowrap">
                         帳外{r.claim_status === 'waived' ? '・放棄請款' : r.claim_status === 'unclaimed' ? '・待請款' : ''}</span>}
                     </span>
                     <span className="text-right min-w-[4.5rem]">

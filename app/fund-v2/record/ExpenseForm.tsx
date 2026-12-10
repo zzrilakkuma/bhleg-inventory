@@ -343,9 +343,27 @@ export default function ExpenseForm({ refs, lastSettledOn, onSaved, draft, sourc
         </div>
       )}
 
+      <SectionLabel>憑證（發票號碼等）</SectionLabel>
+      <div className="flex gap-2">
+        <input value={voucher} onChange={(e) => setVoucher(e.target.value)} placeholder="發票號碼，或拍照" className={inputCls} />
+        <button type="button" onClick={() => photoInput.current?.click()} disabled={photoBusy} aria-label="拍憑證照片"
+          className="shrink-0 px-4 rounded border border-[#333333] text-xl hover:border-[#00FF41] disabled:opacity-40">📷</button>
+        <input ref={photoInput} type="file" accept="image/*" capture="environment" className="hidden"
+          onChange={(e) => onPhoto(e.target.files?.[0])} />
+      </div>
+      {photoBusy && <p className="text-xs text-gray-500 mt-2">處理照片中...</p>}
+      {photo && (
+        <div className="flex items-center gap-3 mt-2">
+          {/* eslint-disable-next-line @next/next/no-img-element -- 本機預覽的 blob URL */}
+          <img src={photo.url} alt="憑證照片預覽" className="w-20 h-20 object-cover rounded border border-[#333333]" />
+          <button type="button" onClick={() => photoInput.current?.click()} className="py-2 text-sm text-gray-300 underline underline-offset-4">重拍</button>
+          <button type="button" onClick={() => setPhoto(null)} className="py-2 text-sm text-gray-400 underline underline-offset-4">移除</button>
+        </div>
+      )}
+
       <button type="button" onClick={() => setMore((m) => !m)} aria-expanded={more}
         className="w-full mt-5 py-3 px-3 rounded border border-[#333333] text-left text-base text-gray-300 hover:border-[#00FF41]">
-        {more ? '▾' : '▸'} 更多：標籤、憑證、備註、日期、科目
+        {more ? '▾' : '▸'} 更多：標籤、備註、日期、科目
       </button>
       {more && (
         <div className="mt-2">
@@ -357,23 +375,6 @@ export default function ExpenseForm({ refs, lastSettledOn, onSaved, draft, sourc
               </div>
             </div>
           ))}
-          <SectionLabel>憑證（發票號碼等）</SectionLabel>
-          <div className="flex gap-2">
-            <input value={voucher} onChange={(e) => setVoucher(e.target.value)} placeholder="發票號碼，或拍照" className={inputCls} />
-            <button type="button" onClick={() => photoInput.current?.click()} disabled={photoBusy} aria-label="拍憑證照片"
-              className="shrink-0 px-4 rounded border border-[#333333] text-xl hover:border-[#00FF41] disabled:opacity-40">📷</button>
-            <input ref={photoInput} type="file" accept="image/*" capture="environment" className="hidden"
-              onChange={(e) => onPhoto(e.target.files?.[0])} />
-          </div>
-          {photoBusy && <p className="text-xs text-gray-500 mt-2">處理照片中...</p>}
-          {photo && (
-            <div className="flex items-center gap-3 mt-2">
-              {/* eslint-disable-next-line @next/next/no-img-element -- 本機預覽的 blob URL */}
-              <img src={photo.url} alt="憑證照片預覽" className="w-20 h-20 object-cover rounded border border-[#333333]" />
-              <button type="button" onClick={() => photoInput.current?.click()} className="py-2 text-sm text-gray-300 underline underline-offset-4">重拍</button>
-              <button type="button" onClick={() => setPhoto(null)} className="py-2 text-sm text-gray-400 underline underline-offset-4">移除</button>
-            </div>
-          )}
           <SectionLabel>備註</SectionLabel>
           <textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} className={inputCls} />
           <SectionLabel>日期</SectionLabel>
