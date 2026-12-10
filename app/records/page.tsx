@@ -61,18 +61,18 @@ export default function RecordsPage() {
   if (loading) {
     return (
       <div className="flex min-h-screen items-center justify-center">
-        <div className="text-[#00FF41] font-mono">載入中...</div>
+        <div className="text-on-surface-variant">載入中...</div>
       </div>
     );
   }
 
   if (error) {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center px-6">
-        <div className="text-[#FF0055] font-mono mb-4">{error}</div>
+      <div className="flex min-h-screen flex-col items-center justify-center px-5">
+        <div className="mb-4 text-center text-error">！{error}</div>
         <button
           onClick={loadRecords}
-          className="text-sm text-gray-500 hover:text-[#00FF41] transition-colors font-mono"
+          className="btn-secondary text-sm"
         >
           重新載入
         </button>
@@ -81,26 +81,22 @@ export default function RecordsPage() {
   }
 
   return (
-    <div className="flex min-h-screen flex-col px-6 py-8">
+    <div className="mx-auto flex min-h-screen w-full max-w-[480px] flex-col px-5 py-8 md:px-6">
       {/* Header */}
       <header className="mb-8">
         <Link
           href="/"
-          className="inline-block text-sm text-gray-500 hover:text-[#00FF41] transition-colors font-mono mb-4"
+          className="mb-6 inline-block text-sm text-on-surface-variant transition-colors hover:text-on-surface"
         >
           ← 返回首頁
         </Link>
-        <h1 className="text-2xl font-bold text-[#00FF41]" style={{
-          textShadow: '0 0 10px rgba(0, 255, 65, 0.3)'
-        }}>
-          最近記錄
-        </h1>
-        <p className="text-sm text-gray-500 font-mono mt-1">// RECENT_RECORDS</p>
+        <p className="caps">Records</p>
+        <h1 className="page-title">最近記錄</h1>
       </header>
 
-      <main className="w-full max-w-2xl mx-auto">
+      <main className="w-full">
         {/* 記錄列表 */}
-        <div className="space-y-3">
+        <div className="border-t border-outline">
           {records.length > 0 ? (
             records.map((record) => {
               // 從關聯的 items 物件取得物品資料
@@ -110,40 +106,35 @@ export default function RecordsPage() {
                 <Link
                   key={record.id}
                   href={`/records/${record.id}`}
-                  className="block p-4 bg-[#0a0a0a] border border-[#333333] rounded hover:border-[#00FF41] transition-colors cursor-pointer"
+                  className="block cursor-pointer border-b border-outline py-4 transition-colors active:bg-surface-container"
                 >
-                  <div className="flex items-start justify-between mb-3">
-                    <div className="flex-1">
-                      <p className="text-white font-medium">
+                  <div className="mb-1 flex items-start justify-between gap-3">
+                    <div className="min-w-0 flex-1">
+                      <p className="font-medium text-on-surface">
                         {itemData?.name || `物品 #${record.item_id}`}
-                      </p>
-                      <div className="flex items-center gap-3 mt-1">
-                        <span className={`text-lg font-bold font-mono ${
-                          record.type === 'in' ? 'text-[#00FF41]' : 'text-[#FF0055]'
-                        }`}>
-                          {record.type === 'in' ? '+' : '-'}{record.quantity} {itemData?.unit || ''}
-                        </span>
                         {record.image_urls && record.image_urls.length > 0 && (
-                          <span className="text-xs text-[#00FF41]">📷</span>
+                          <span className="badge-offbook ml-2 align-middle">附圖</span>
                         )}
-                      </div>
+                      </p>
                     </div>
-                    <span className="text-xs text-gray-600 font-mono whitespace-nowrap ml-3">
-                      {getRelativeTime(record.created_at)}
+                    <span className={`num whitespace-nowrap text-lg ${
+                      record.type === 'in' ? 'font-bold text-on-surface' : 'text-on-surface-variant'
+                    }`}>
+                      {record.type === 'in' ? '+' : '−'}{record.quantity} {itemData?.unit || ''}
                     </span>
                   </div>
 
                   {record.reason && (
-                    <div className="mb-2">
-                      <p className="text-sm text-gray-400">{record.reason}</p>
-                    </div>
+                    <p className="mb-1 text-sm text-on-surface-variant">{record.reason}</p>
                   )}
 
-                  <div className="flex flex-wrap items-center justify-between gap-y-1 text-xs text-gray-600 font-mono border-t border-[#1a1a1a] pt-3 mt-3">
+                  <div className="mt-2 flex flex-wrap items-center justify-between gap-y-1 text-xs text-on-surface-variant">
                     <div className="flex items-center gap-2">
-                      <span>{formatDate(record.created_at)}</span>
-                      <span className="opacity-30">|</span>
-                      <span>{record.stock_after} {itemData?.unit || ''}</span>
+                      <span className="num">{formatDate(record.created_at)}</span>
+                      <span>·</span>
+                      <span className="num">{record.stock_after} {itemData?.unit || ''}</span>
+                      <span>·</span>
+                      <span className="num">{getRelativeTime(record.created_at)}</span>
                     </div>
                     {record.operator?.name && (
                       <span className="ml-auto">by {record.operator.name}</span>
@@ -153,9 +144,9 @@ export default function RecordsPage() {
               );
             })
           ) : (
-            <div className="p-12 text-center border border-[#333333] border-dashed rounded">
-              <p className="text-gray-500 font-mono">尚無任何記錄</p>
-              <p className="text-sm text-gray-600 font-mono mt-2">
+            <div className="border-b border-outline py-12 text-center">
+              <p className="text-on-surface">尚無任何記錄</p>
+              <p className="mt-2 text-sm text-on-surface-variant">
                 開始記錄入庫或出庫後，記錄將會顯示在這裡
               </p>
             </div>

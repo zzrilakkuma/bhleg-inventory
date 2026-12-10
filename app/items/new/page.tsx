@@ -126,61 +126,54 @@ function NewItemForm() {
   };
 
   return (
-    <div className="flex min-h-screen flex-col px-6 py-8">
+    <div className="mx-auto flex min-h-screen w-full max-w-[480px] flex-col px-5 py-8 md:px-6">
       {/* Header */}
       <header className="mb-8">
         <Link
           href={returnTo}
-          className="inline-block text-sm text-gray-500 hover:text-[#00FF41] transition-colors font-mono mb-4"
+          className="mb-6 inline-block text-sm text-on-surface-variant transition-colors hover:text-on-surface"
         >
           ← 返回
         </Link>
-        <h1 className="text-2xl font-bold text-[#00FF41]" style={{
-          textShadow: '0 0 10px rgba(0, 255, 65, 0.3)'
-        }}>
-          新增物品
-        </h1>
-        <p className="text-sm text-gray-500 font-mono mt-1">// ADD_ITEM</p>
+        <p className="caps">New Item</p>
+        <h1 className="page-title">新增物品</h1>
       </header>
 
-      <main className="w-full max-w-md mx-auto space-y-6">
+      <main className="w-full space-y-6">
         {/* 物品名稱 */}
         <div>
-          <label className="block text-sm text-gray-400 mb-2 font-mono">
-            物品名稱：<span className="text-[#FF0055]">*</span>
+          <label className="mb-2 block text-sm text-on-surface-variant">
+            物品名稱：<span className="text-on-surface">*</span>
           </label>
           <input
             type="text"
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="例如：醬油（龜甲萬 500ml）"
-            className="w-full px-4 py-3 bg-[#0a0a0a] border border-[#333333] rounded text-white placeholder-gray-600 focus:outline-none focus:border-[#00FF41] transition-colors font-mono"
-            style={{
-              caretColor: '#00FF41'
-            }}
+            className="field"
           />
         </div>
 
         {/* 類別選擇 */}
         <div>
-          <label className="block text-sm text-gray-400 mb-3 font-mono">
-            類別：<span className="text-[#FF0055]">*</span>
+          <label className="mb-3 block text-sm text-on-surface-variant">
+            類別：<span className="text-on-surface">*</span>
           </label>
           <div className="space-y-2">
             {CATEGORIES.map((cat) => (
               <button
                 key={cat}
                 onClick={() => setCategory(cat)}
-                className={`w-full p-3 rounded border transition-all text-left ${
+                className={`min-h-12 w-full border px-4 text-left transition-colors ${
                   category === cat
-                    ? 'border-[#00FF41] bg-gradient-to-br from-[rgba(0,255,65,0.1)] to-transparent'
-                    : 'border-[#333333] bg-[#0a0a0a] hover:border-[#00FF41]'
+                    ? 'border-primary bg-primary font-semibold text-on-primary'
+                    : 'border-outline text-on-surface hover:bg-on-surface/8'
                 }`}
               >
                 <div className="flex items-center justify-between">
-                  <span className="text-white font-mono">{cat}</span>
+                  <span>{cat}</span>
                   {category === cat && (
-                    <span className="text-[#00FF41] text-sm">✓</span>
+                    <span className="text-sm">✓</span>
                   )}
                 </div>
               </button>
@@ -190,7 +183,7 @@ function NewItemForm() {
 
         {/* 初始庫存 */}
         <div>
-          <label className="block text-sm text-gray-400 mb-3 font-mono">
+          <label className="mb-3 block text-sm text-on-surface-variant">
             初始庫存：
           </label>
           <div className="space-y-3">
@@ -202,9 +195,10 @@ function NewItemForm() {
                   const newValue = Math.max(0, current - 0.5);
                   setInitialStock(newValue.toString());
                 }}
-                className="w-16 h-16 bg-[#0a0a0a] border border-[#333333] rounded hover:border-[#FF0055] hover:bg-[rgba(255,0,85,0.1)] transition-all active:scale-95 flex items-center justify-center"
+                aria-label="減少"
+                className="flex h-16 w-16 items-center justify-center border border-outline transition-colors hover:bg-on-surface/8 active:bg-surface-container"
               >
-                <span className="text-2xl text-white font-bold">−</span>
+                <span className="text-2xl font-bold text-on-surface">−</span>
               </button>
 
               {/* 數量顯示 */}
@@ -216,10 +210,7 @@ function NewItemForm() {
                   placeholder="0"
                   min="0"
                   step="0.5"
-                  className="w-full px-4 py-4 bg-[#0a0a0a] border border-[#00FF41] rounded text-white placeholder-gray-600 focus:outline-none focus:border-[#00FF41] focus:shadow-[0_0_10px_rgba(0,255,65,0.3)] transition-all font-mono text-center text-2xl font-bold"
-                  style={{
-                    caretColor: '#00FF41'
-                  }}
+                  className="field num h-16 text-center text-2xl font-bold"
                 />
               </div>
 
@@ -230,15 +221,16 @@ function NewItemForm() {
                   const newValue = current + 0.5;
                   setInitialStock(newValue.toString());
                 }}
-                className="w-16 h-16 bg-[#0a0a0a] border border-[#333333] rounded hover:border-[#00FF41] hover:bg-[rgba(0,255,65,0.1)] transition-all active:scale-95 flex items-center justify-center"
+                aria-label="增加"
+                className="flex h-16 w-16 items-center justify-center border border-outline transition-colors hover:bg-on-surface/8 active:bg-surface-container"
               >
-                <span className="text-2xl text-[#00FF41] font-bold">+</span>
+                <span className="text-2xl font-bold text-on-surface">+</span>
               </button>
             </div>
             {/* 單位顯示 */}
             {unit && (
               <div className="text-center">
-                <span className="text-gray-400 font-mono text-sm">{unit}</span>
+                <span className="text-sm text-on-surface-variant">{unit}</span>
               </div>
             )}
           </div>
@@ -246,32 +238,29 @@ function NewItemForm() {
 
         {/* 單位 */}
         <div>
-          <label className="block text-sm text-gray-400 mb-2 font-mono">
-            單位：<span className="text-[#FF0055]">*</span>
+          <label className="mb-2 block text-sm text-on-surface-variant">
+            單位：<span className="text-on-surface">*</span>
           </label>
           <input
             type="text"
             value={unit}
             onChange={(e) => setUnit(e.target.value)}
             placeholder="請選擇或自行輸入"
-            className="w-full px-4 py-3 bg-[#0a0a0a] border border-[#333333] rounded text-white placeholder-gray-600 focus:outline-none focus:border-[#00FF41] transition-colors font-mono"
-            style={{
-              caretColor: '#00FF41'
-            }}
+            className="field"
           />
 
           {/* 快選標籤 */}
           <div className="mt-3">
-            <p className="text-xs text-gray-500 mb-2 font-mono">快選：</p>
+            <p className="mb-2 text-xs text-on-surface-variant">快選：</p>
             <div className="flex flex-wrap gap-2">
               {COMMON_UNITS.map((u) => (
                 <button
                   key={u}
                   onClick={() => setUnit(u)}
-                  className={`px-3 py-2 rounded border transition-all font-mono text-sm ${
+                  className={`min-h-10 min-w-10 border px-3 text-sm transition-colors ${
                     unit === u
-                      ? 'border-[#00FF41] bg-[rgba(0,255,65,0.1)] text-[#00FF41]'
-                      : 'border-[#333333] bg-[#0a0a0a] text-gray-400 hover:border-[#00FF41] hover:text-white'
+                      ? 'border-primary bg-primary font-semibold text-on-primary'
+                      : 'border-outline text-on-surface hover:bg-on-surface/8'
                   }`}
                 >
                   {u}
@@ -283,27 +272,27 @@ function NewItemForm() {
 
         {/* 常態性備品 */}
         <div>
-          <label className="block text-sm text-gray-400 mb-3 font-mono">
+          <label className="mb-3 block text-sm text-on-surface-variant">
             物品性質：
           </label>
           <button
             onClick={() => setIsRegularItem(!isRegularItem)}
-            className={`w-full p-4 rounded border transition-all text-left ${
+            className={`w-full border p-4 text-left transition-colors ${
               isRegularItem
-                ? 'border-[#00FF41] bg-gradient-to-br from-[rgba(0,255,65,0.1)] to-transparent'
-                : 'border-[#333333] bg-[#0a0a0a] hover:border-[#00FF41]'
+                ? 'border-on-surface'
+                : 'border-outline hover:bg-on-surface/8'
             }`}
           >
             <div className="flex items-center justify-between">
               <div>
-                <span className="text-white font-mono">常態性備品</span>
-                <p className="text-xs text-gray-500 mt-1">需要長期穩定供應的物品</p>
+                <span className="text-on-surface">常態性備品</span>
+                <p className="mt-1 text-xs text-on-surface-variant">需要長期穩定供應的物品</p>
               </div>
-              <div className={`w-6 h-6 rounded border-2 flex items-center justify-center transition-colors ${
-                isRegularItem ? 'border-[#00FF41] bg-[#00FF41]' : 'border-[#333333]'
+              <div className={`flex h-6 w-6 items-center justify-center border transition-colors ${
+                isRegularItem ? 'border-primary bg-primary' : 'border-outline'
               }`}>
                 {isRegularItem && (
-                  <span className="text-black text-sm font-bold">✓</span>
+                  <span className="text-sm font-bold text-on-primary">✓</span>
                 )}
               </div>
             </div>
@@ -312,7 +301,7 @@ function NewItemForm() {
 
         {/* 備註 */}
         <div>
-          <label className="block text-sm text-gray-400 mb-2 font-mono">
+          <label className="mb-2 block text-sm text-on-surface-variant">
             備註（選填）：
           </label>
           <textarea
@@ -320,16 +309,13 @@ function NewItemForm() {
             onChange={(e) => setNote(e.target.value)}
             placeholder="例如：放置位置、注意事項等..."
             rows={3}
-            className="w-full px-4 py-3 bg-[#0a0a0a] border border-[#333333] rounded text-white placeholder-gray-600 focus:outline-none focus:border-[#00FF41] transition-colors font-mono text-sm resize-none"
-            style={{
-              caretColor: '#00FF41'
-            }}
+            className="field resize-none text-sm"
           />
         </div>
 
         {/* 上傳照片 */}
         <div>
-          <label className="block text-sm text-gray-400 mb-2 font-mono">
+          <label className="mb-2 block text-sm text-on-surface-variant">
             上傳照片（選填，最多 5 張）：
           </label>
 
@@ -341,11 +327,12 @@ function NewItemForm() {
                   <img
                     src={image}
                     alt={`預覽 ${index + 1}`}
-                    className="w-full h-full object-cover rounded border border-[#333333]"
+                    className="h-full w-full border border-outline object-cover"
                   />
                   <button
                     onClick={() => removeImage(index)}
-                    className="absolute top-1 right-1 w-6 h-6 bg-[#FF0055] rounded-full flex items-center justify-center text-white text-xs hover:bg-[#FF0077] transition-colors"
+                    aria-label="移除照片"
+                    className="absolute right-1 top-1 flex h-7 w-7 items-center justify-center border border-outline bg-surface-container text-xs text-on-surface transition-colors hover:bg-surface-container-high"
                   >
                     ✕
                   </button>
@@ -356,12 +343,12 @@ function NewItemForm() {
 
           {/* 上傳按鈕 */}
           {images.length < 5 && (
-            <label className="block w-full p-4 border-2 border-dashed border-[#333333] rounded hover:border-[#00FF41] transition-colors cursor-pointer">
+            <label className="block w-full cursor-pointer border border-dashed border-outline p-4 transition-colors hover:border-on-surface">
               <div className="text-center">
-                <span className="text-gray-500 font-mono text-sm">
-                  📷 點擊上傳照片
+                <span className="text-sm text-on-surface-variant">
+                  點擊上傳照片
                 </span>
-                <p className="text-xs text-gray-600 mt-1 font-mono">
+                <p className="mt-1 text-xs text-on-surface-variant">
                   支援 JPG、PNG，單檔小於 5MB
                 </p>
               </div>
@@ -379,10 +366,7 @@ function NewItemForm() {
         {/* 送出按鈕 */}
         <button
           onClick={handleSubmit}
-          className="w-full py-4 bg-gradient-to-br from-[rgba(0,255,65,0.2)] to-transparent border border-[#00FF41] rounded hover:from-[rgba(0,255,65,0.3)] transition-all duration-200 text-[#00FF41] font-semibold"
-          style={{
-            boxShadow: '0 0 10px rgba(0, 255, 65, 0.3)'
-          }}
+          className="btn-primary w-full"
         >
           確認新增
         </button>
@@ -395,7 +379,7 @@ export default function NewItemPage() {
   return (
     <Suspense fallback={
       <div className="flex min-h-screen items-center justify-center">
-        <div className="text-[#00FF41] font-mono">載入中...</div>
+        <div className="text-on-surface-variant">載入中...</div>
       </div>
     }>
       <NewItemForm />

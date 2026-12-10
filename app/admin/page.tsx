@@ -41,51 +41,38 @@ export default function AdminPage() {
   if (loading) {
     return (
       <div className="flex min-h-screen items-center justify-center">
-        <div className="text-[#00FF41] font-mono">載入中...</div>
+        <div className="text-on-surface-variant">載入中...</div>
       </div>
     );
   }
 
   return (
-    <div className="flex min-h-screen flex-col px-6 py-8">
-      <header className="mb-8">
-        <Link
-          href="/"
-          className="inline-block text-sm text-gray-500 hover:text-[#00FF41] transition-colors font-mono mb-4"
-        >
-          ← 返回首頁
-        </Link>
-        <h1 className="text-2xl font-bold text-[#00FF41]" style={{
-          textShadow: '0 0 10px rgba(0, 255, 65, 0.3)'
-        }}>
-          管理員後台
-        </h1>
-        <p className="text-sm text-gray-500 font-mono mt-1">// ADMIN_PANEL</p>
-      </header>
-
-      <main className="w-full max-w-md mx-auto">
-        <div className="space-y-4">
+    <div className="flex min-h-screen flex-col items-center px-5 md:px-6 py-8">
+      <div className="w-full max-w-[480px]">
+        <header className="mb-8">
           <Link
-            href="/admin/users"
-            className="block w-full py-6 px-6 rounded border border-[#333333] bg-[#0a0a0a] hover:border-[#00FF41] transition-colors duration-200"
+            href="/"
+            className="inline-block text-sm text-on-surface-variant underline underline-offset-4 hover:text-on-surface transition-colors mb-4"
           >
-            <div className="text-left">
-              <div className="text-xs text-gray-500 font-mono mb-1">// 管理使用者</div>
-              <div className="text-lg font-semibold text-white">使用者管理</div>
-            </div>
+            ← 返回首頁
           </Link>
+          <p className="caps">Admin</p>
+          <h1 className="page-title">管理員後台</h1>
+        </header>
 
-          <Link
-            href="/admin/stock-thresholds"
-            className="block w-full py-6 px-6 rounded border border-[#333333] bg-[#0a0a0a] hover:border-[#00FF41] transition-colors duration-200"
-          >
-            <div className="text-left">
-              <div className="text-xs text-gray-500 font-mono mb-1">// 設定門檻</div>
-              <div className="text-lg font-semibold text-white">庫存門檻設定</div>
-            </div>
-          </Link>
-        </div>
-      </main>
+        <main>
+          <nav className="menu">
+            <Link href="/admin/users" className="menu-entry">
+              <span className="menu-title">使用者管理</span>
+              <span className="caps">Users · 管理使用者</span>
+            </Link>
+            <Link href="/admin/stock-thresholds" className="menu-entry">
+              <span className="menu-title">庫存門檻設定</span>
+              <span className="caps">Thresholds · 設定門檻</span>
+            </Link>
+          </nav>
+        </main>
+      </div>
     </div>
   );
 }

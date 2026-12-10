@@ -5,6 +5,7 @@ import { createBrowserClient } from '@supabase/ssr';
 import { useRouter } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import toast, { Toaster } from 'react-hot-toast';
+import { DURATION, EASE_IN, EASE_OUT } from '@/lib/motion';
 
 // Initialize Supabase client
 const supabase = createBrowserClient(
@@ -24,7 +25,7 @@ const SafeWordInput = ({ value, onChange, required, autoComplete = "new-password
         value={value}
         onChange={onChange}
         onKeyDown={onKeyDown}
-        className="w-full p-4 bg-[#0a0a0a] border border-[#333] rounded focus:border-[#00FF41] focus:ring-0 outline-none font-mono pr-12"
+        className="field pr-12"
         autoComplete={autoComplete}
         required={required}
       />
@@ -35,7 +36,7 @@ const SafeWordInput = ({ value, onChange, required, autoComplete = "new-password
         onMouseLeave={() => setIsPeeking(false)}
         onTouchStart={() => setIsPeeking(true)}
         onTouchEnd={() => setIsPeeking(false)}
-        className="absolute inset-y-0 right-0 flex items-center justify-center h-full w-12 text-gray-500 hover:text-[#00FF41] transition-colors"
+        className="absolute inset-y-0 right-0 flex items-center justify-center h-full w-12 text-on-surface-variant hover:text-on-surface transition-colors"
         aria-label="Show password"
       >
         {isPeeking ? (
@@ -65,9 +66,10 @@ export default function LoginPage() {
   const [isLoading, setIsLoading] = useState(false);
 
   const slideVariants = {
-    hidden: (direction: number) => ({ x: direction > 0 ? '100%' : '-100%', opacity: 0 }),
-    visible: { x: 0, opacity: 1 },
-    exit: (direction: number) => ({ x: direction < 0 ? '100%' : '-100%', opacity: 0 }),
+    // 只淡入淡出，不位移（direction 仍保留給 custom，不再影響位置）
+    hidden: { opacity: 0 },
+    visible: { opacity: 1, transition: { duration: DURATION.slow, ease: EASE_OUT } },
+    exit: { opacity: 0, transition: { duration: DURATION.fast, ease: EASE_IN } },
   };
 
   const handleStepChange = (newStep: number) => {
@@ -184,45 +186,53 @@ export default function LoginPage() {
       <Toaster
         position="top-center"
         toastOptions={{
-          className: 'font-mono',
-          style: { background: '#1a1a1a', color: '#00ff41', border: '1px solid #333' },
+          style: {
+            background: 'var(--md-sys-color-surface-container-high)',
+            color: 'var(--md-sys-color-on-surface)',
+            border: '1px solid var(--md-sys-color-outline)',
+            borderRadius: 0,
+          },
         }}
       />
-      <div className="flex min-h-screen flex-col items-center justify-center px-6 py-12 bg-black text-white">
-        <main className="w-full max-w-md space-y-6">
-          <div className="text-center mb-8">
-            <h1 className="text-4xl font-bold tracking-tight mb-2 text-white" style={{ textShadow: '0 0 10px rgba(255, 255, 255, 0.5), 0 0 20px rgba(255, 255, 255, 0.3)' }}>
-              Hello, 你是誰？<span className="cursor-blink">_</span>
-            </h1>
+      <div className="flex min-h-screen flex-col items-center justify-center px-5 md:px-6 py-12 bg-surface text-on-surface">
+        <main className="w-full max-w-[480px] flex flex-col gap-8">
+          <header className="flex flex-col items-center gap-1 text-center">
+            <p className="font-brand font-bold text-[22px] leading-7 tracking-[0.2em] indent-[0.2em] text-on-surface">巢穴</p>
+            <p className="caps">The Lair · House of Bhleg</p>
+          </header>
+
+          <div className="flex flex-col items-center gap-2 text-center">
+            <p className="caps">Login</p>
+            <h1 className="page-title">Hello, 你是誰？</h1>
           </div>
 
-          <div className="text-center font-mono text-sm text-gray-400">
+          <div className="text-center text-sm text-on-surface-variant">
             {isRegistering ? (
               <>
-                // 已經有身份？{' '}
-                <button onClick={() => { setIsRegistering(false); setStep(0); }} className="text-[#00FF41] hover:underline">[直接登入]</button>
+                已經有身份？{' '}
+                <button onClick={() => { setIsRegistering(false); setStep(0); }} className="text-on-surface underline underline-offset-4">直接登入</button>
               </>
             ) : (
               <>
-                // 還沒有身份？{' '}
-                <button onClick={() => { setIsRegistering(true); setStep(0); }} className="text-[#00FF41] hover:underline">[立即註冊]</button>
+                還沒有身份？{' '}
+                <button onClick={() => { setIsRegistering(true); setStep(0); }} className="text-on-surface underline underline-offset-4">立即註冊</button>
               </>
             )}
           </div>
           
-          <form onSubmit={handleSubmit} className="relative overflow-hidden" style={{ minHeight: '180px'}}>
+          <form onSubmit={handleSubmit} className="relative overflow-hidden" style={{ minHeight: '200px'}}>
             <AnimatePresence initial={false} custom={direction}>
                 {step === 0 && (
                   <motion.div key={0} custom={direction} variants={slideVariants} initial="hidden" animate="visible" exit="exit" className="absolute w-full space-y-6">
                       {isRegistering ? (
-                          <input type="email" placeholder="> 你的 Email:" value={email} onChange={(e) => setEmail(e.target.value)} onKeyDown={handleKeyDown} className="w-full p-4 bg-[#0a0a0a] border border-[#333] rounded focus:border-[#00FF41] focus:ring-0 outline-none font-mono" autoComplete="off" required />
+                          <input type="email" placeholder="你的 Email：" value={email} onChange={(e) => setEmail(e.target.value)} onKeyDown={handleKeyDown} className="field" autoComplete="off" required />
                       ) : (
-                          <input type="text" placeholder="你的名稱：" value={name} onChange={(e) => setName(e.target.value)} onKeyDown={handleKeyDown} className="w-full p-4 bg-[#0a0a0a] border border-[#333] rounded focus:border-[#00FF41] focus:ring-0 outline-none font-mono" autoComplete="off" required />
+                          <input type="text" placeholder="你的名稱：" value={name} onChange={(e) => setName(e.target.value)} onKeyDown={handleKeyDown} className="field" autoComplete="off" required />
                       )}
                       
                       <div className="flex flex-col space-y-4">
-                        <button type="button" disabled={isLoading} onClick={() => handleNext()} className="mx-auto py-2 px-8 rounded border border-[#00FF41] bg-gradient-to-br from-[rgba(0,255,65,0.1)] to-transparent hover:from-[rgba(0,255,65,0.2)] transition-all duration-200 group font-mono text-sm tracking-widest text-[#00FF41]" style={{ boxShadow: '0 0 5px rgba(0, 255, 65, 0.3)' }}>
-                          {isLoading ? '...CHECKING' : '[NEXT]'}
+                        <button type="button" disabled={isLoading} onClick={() => handleNext()} className="btn-primary w-full">
+                          {isLoading ? 'CHECKING...' : 'NEXT'}
                         </button>
                       </div>
                   </motion.div>
@@ -231,25 +241,25 @@ export default function LoginPage() {
                 {step === 1 && (
                      <motion.div key={1} custom={direction} variants={slideVariants} initial="hidden" animate="visible" exit="exit" className="absolute w-full space-y-6">
                         {isRegistering ? (
-                            <input type="text" placeholder="你的名稱：" value={name} onChange={(e) => setName(e.target.value)} onKeyDown={handleKeyDown} className="w-full p-4 bg-[#0a0a0a] border border-[#333] rounded focus:border-[#00FF41] focus:ring-0 outline-none font-mono" autoComplete="off" required />
+                            <input type="text" placeholder="你的名稱：" value={name} onChange={(e) => setName(e.target.value)} onKeyDown={handleKeyDown} className="field" autoComplete="off" required />
                         ) : (
                             <SafeWordInput value={safeWord} onChange={(e) => setSafeWord(e.target.value)} onKeyDown={handleKeyDown} required />
                         )}
 
                         <div className="flex flex-col space-y-4">
                             {isRegistering ? (
-                                <button type="button" onClick={() => handleNext()} className="mx-auto py-2 px-8 rounded border border-[#00FF41] bg-gradient-to-br from-[rgba(0,255,65,0.1)] to-transparent hover:from-[rgba(0,255,65,0.2)] transition-all duration-200 group font-mono text-sm tracking-widest text-[#00FF41]" style={{ boxShadow: '0 0 5px rgba(0, 255, 65, 0.3)' }}>
-                                  [NEXT]
+                                <button type="button" onClick={() => handleNext()} className="btn-primary w-full">
+                                  NEXT
                                 </button>
                             ) : (
-                               <button type="submit" disabled={isLoading} className="w-full py-2.5 px-4 rounded border border-[#00FF41] bg-gradient-to-br from-[rgba(0,255,65,0.1)] to-transparent hover:from-[rgba(0,255,65,0.2)] transition-all duration-200 group font-semibold text-[#00FF41]" style={{ boxShadow: '0 0 5px rgba(0, 255, 65, 0.3)' }}>
-                                  {isLoading ? '...Verifying' : '> AUTHENTICATE'}
+                               <button type="submit" disabled={isLoading} className="btn-primary w-full">
+                                  {isLoading ? 'Verifying...' : 'AUTHENTICATE'}
                                 </button>
                             )}
                             
                             <div className="text-center">
-                              <button type="button" onClick={() => handleStepChange(step - 1)} className="font-mono text-sm text-gray-500 hover:text-white transition-colors py-2">
-                                [ &lt; Back ]
+                              <button type="button" onClick={() => handleStepChange(step - 1)} className="text-sm text-on-surface-variant underline underline-offset-4 hover:text-on-surface transition-colors py-2">
+                                Back
                               </button>
                             </div>
                         </div>
@@ -261,13 +271,13 @@ export default function LoginPage() {
                         <SafeWordInput value={safeWord} onChange={(e) => setSafeWord(e.target.value)} onKeyDown={handleKeyDown} required />
                         
                         <div className="flex flex-col space-y-4">
-                             <button type="submit" disabled={isLoading} className="w-full py-2.5 px-4 rounded border border-[#00FF41] bg-gradient-to-br from-[rgba(0,255,65,0.1)] to-transparent hover:from-[rgba(0,255,65,0.2)] transition-all duration-200 group font-semibold text-[#00FF41]" style={{ boxShadow: '0 0 5px rgba(0, 255, 65, 0.3)' }}>
-                                {isLoading ? '...Creating' : '> REGISTER'}
+                             <button type="submit" disabled={isLoading} className="btn-primary w-full">
+                                {isLoading ? 'Creating...' : 'REGISTER'}
                               </button>
                               
                               <div className="text-center">
-                                <button type="button" onClick={() => handleStepChange(step - 1)} className="font-mono text-sm text-gray-500 hover:text-white transition-colors py-2">
-                                  [ &lt; Back ]
+                                <button type="button" onClick={() => handleStepChange(step - 1)} className="text-sm text-on-surface-variant underline underline-offset-4 hover:text-on-surface transition-colors py-2">
+                                  Back
                                 </button>
                               </div>
                         </div>
