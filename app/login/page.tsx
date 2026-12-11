@@ -197,12 +197,11 @@ export default function LoginPage() {
       />
       <div className="flex min-h-screen flex-col items-center justify-center px-5 md:px-6 py-12 bg-surface text-on-surface">
         <main className="w-full max-w-[480px] flex flex-col gap-8">
-          {/* 星印置中：家徽、BHLEG、巢穴；表單不加框。螢幕矮（鍵盤彈出）時家徽縮小 */}
+          {/* 星印置中：家徽、巢穴、英文副標；表單不加框。螢幕矮（鍵盤彈出）時家徽縮小 */}
           <header className="flex flex-col items-center text-center">
             <img src="/seal.png" alt="" aria-hidden="true"
               className="w-28 h-28 [@media(max-height:640px)]:w-16 [@media(max-height:640px)]:h-16 transition-[width,height] duration-150" />
-            <p className="caps mt-5 !tracking-[0.4em] indent-[0.4em]">BHLEG</p>
-            <h1 className="font-brand font-bold text-[32px] leading-10 tracking-[0.3em] indent-[0.3em] text-on-surface mt-1">巢穴</h1>
+            <h1 className="font-brand font-bold text-[32px] leading-10 tracking-[0.3em] indent-[0.3em] text-on-surface mt-5">巢穴</h1>
             <p className="caps mt-2">The Lair · House of Bhleg</p>
           </header>
 
