@@ -1,3 +1,4 @@
+/* eslint-disable @next/next/no-img-element */
 "use client";
 
 import { useState } from 'react';
@@ -196,30 +197,14 @@ export default function LoginPage() {
       />
       <div className="flex min-h-screen flex-col items-center justify-center px-5 md:px-6 py-12 bg-surface text-on-surface">
         <main className="w-full max-w-[480px] flex flex-col gap-8">
-          <header className="flex flex-col items-center gap-1 text-center">
-            <p className="font-brand font-bold text-[22px] leading-7 tracking-[0.2em] indent-[0.2em] text-on-surface">巢穴</p>
-            <p className="caps">The Lair · House of Bhleg</p>
+          {/* 星印置中：家徽、BHLEG、巢穴；表單不加框。螢幕矮（鍵盤彈出）時家徽縮小 */}
+          <header className="flex flex-col items-center text-center">
+            <img src="/seal.png" alt="" aria-hidden="true"
+              className="w-28 h-28 [@media(max-height:640px)]:w-16 [@media(max-height:640px)]:h-16 transition-[width,height] duration-150" />
+            <p className="caps mt-5 !tracking-[0.4em] indent-[0.4em]">BHLEG</p>
+            <h1 className="font-brand font-bold text-[32px] leading-10 tracking-[0.3em] indent-[0.3em] text-on-surface mt-1">巢穴</h1>
           </header>
 
-          <div className="flex flex-col items-center gap-2 text-center">
-            <p className="caps">Login</p>
-            <h1 className="page-title">Hello, 你是誰？</h1>
-          </div>
-
-          <div className="text-center text-sm text-on-surface-variant">
-            {isRegistering ? (
-              <>
-                已經有身份？{' '}
-                <button onClick={() => { setIsRegistering(false); setStep(0); }} className="text-on-surface underline underline-offset-4">直接登入</button>
-              </>
-            ) : (
-              <>
-                還沒有身份？{' '}
-                <button onClick={() => { setIsRegistering(true); setStep(0); }} className="text-on-surface underline underline-offset-4">立即註冊</button>
-              </>
-            )}
-          </div>
-          
           <form onSubmit={handleSubmit} className="relative overflow-hidden" style={{ minHeight: '200px'}}>
             <AnimatePresence initial={false} custom={direction}>
                 {step === 0 && (
@@ -259,7 +244,7 @@ export default function LoginPage() {
                             
                             <div className="text-center">
                               <button type="button" onClick={() => handleStepChange(step - 1)} className="text-sm text-on-surface-variant underline underline-offset-4 hover:text-on-surface transition-colors py-2">
-                                Back
+                                上一步
                               </button>
                             </div>
                         </div>
@@ -277,7 +262,7 @@ export default function LoginPage() {
                               
                               <div className="text-center">
                                 <button type="button" onClick={() => handleStepChange(step - 1)} className="text-sm text-on-surface-variant underline underline-offset-4 hover:text-on-surface transition-colors py-2">
-                                  Back
+                                  上一步
                                 </button>
                               </div>
                         </div>
@@ -285,6 +270,20 @@ export default function LoginPage() {
                 )}
             </AnimatePresence>
           </form>
+
+          <div className="text-center text-sm text-on-surface-variant">
+            {isRegistering ? (
+              <>
+                已經有身份？{' '}
+                <button onClick={() => { setIsRegistering(false); setStep(0); }} className="text-on-surface underline underline-offset-4">直接登入</button>
+              </>
+            ) : (
+              <>
+                還沒有身份？{' '}
+                <button onClick={() => { setIsRegistering(true); setStep(0); }} className="text-on-surface underline underline-offset-4">立即註冊</button>
+              </>
+            )}
+          </div>
         </main>
       </div>
     </>
