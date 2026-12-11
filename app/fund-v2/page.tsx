@@ -52,19 +52,22 @@ export default function LedgerPage() {
 
   return (
     <div>
-      <div className="flex items-center justify-between mb-4">
-        <h1 className="text-xl font-bold">帳</h1>
+      <div className="flex items-end justify-between gap-3 mb-6">
+        <div>
+          <p className="caps">Ledger</p>
+          <h1 className="page-title">帳</h1>
+        </div>
         {periods && periods.length > 0 && (
           <select value={sel} onChange={(e) => { setSel(Number(e.target.value)); setMore(0); setRows([]); }}
-            className="bg-black border border-[#333333] rounded px-3 py-2 text-sm text-gray-300">
+            className="min-h-10 bg-surface-container border border-outline px-3 text-sm text-on-surface">
             {periods.map((p, i) => <option key={p.settlement_transaction_id} value={i}>{periodLabel(p)}</option>)}
           </select>
         )}
       </div>
-      {err && <p role="alert" className="text-[#FF0055] text-sm mb-3">{err}</p>}
-      {snap === undefined && !err && <p className="text-gray-500 text-sm">載入中...</p>}
+      {err && <p role="alert" className="error-banner mb-3">！{err}</p>}
+      {snap === undefined && !err && <p className="text-on-surface-variant text-sm">載入中...</p>}
       {snap && <BalanceCard snap={snap} refs={refs} />}
-      {snap === null && <p className="text-gray-500 text-sm">尚無交易</p>}
+      {snap === null && <p className="text-on-surface-variant text-sm">尚無交易</p>}
       {snap !== undefined && (
         <LedgerList key={sel} rows={rows} refs={refs} isAccountant={role === 'accountant'}
           hasEarlier={hasEarlier} onLoadEarlier={() => setMore((m) => m + 1)} onChanged={reload} />

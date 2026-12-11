@@ -129,92 +129,81 @@ export default function UsersManagementPage() {
   if (loading) {
     return (
       <div className="flex min-h-screen items-center justify-center">
-        <div className="text-[#00FF41] font-mono">載入中...</div>
+        <div className="text-on-surface-variant">載入中...</div>
       </div>
     );
   }
 
   return (
-    <div className="flex min-h-screen flex-col px-6 py-8">
-      <header className="mb-8">
-        <Link
-          href="/admin"
-          className="inline-block text-sm text-gray-500 hover:text-[#00FF41] transition-colors font-mono mb-4"
-        >
-          ← 返回管理員後台
-        </Link>
-        <h1 className="text-2xl font-bold text-[#00FF41]" style={{
-          textShadow: '0 0 10px rgba(0, 255, 65, 0.3)'
-        }}>
-          使用者管理
-        </h1>
-        <p className="text-sm text-gray-500 font-mono mt-1">// USER_MANAGEMENT</p>
-      </header>
+    <div className="flex min-h-screen flex-col items-center px-5 md:px-6 py-8">
+      <div className="w-full max-w-[480px]">
+        <header className="mb-8">
+          <Link
+            href="/admin"
+            className="inline-block text-sm text-on-surface-variant underline underline-offset-4 hover:text-on-surface transition-colors mb-4"
+          >
+            ← 返回管理員後台
+          </Link>
+          <p className="caps">Users</p>
+          <h1 className="page-title">使用者管理</h1>
+        </header>
 
-      <main className="w-full max-w-2xl mx-auto">
-        <div className="space-y-4">
-          <div className="flex items-center justify-between mb-6">
-            <h2 className="text-lg text-white font-semibold">使用者列表</h2>
-            <span className="text-sm text-gray-500 font-mono">
+        <main>
+          <div className="flex items-center justify-between mb-3">
+            <h2 className="text-lg text-on-surface font-semibold">使用者列表</h2>
+            <span className="num text-sm text-on-surface-variant">
               共 {users.length} 位使用者
             </span>
           </div>
 
-          {users.map((user) => (
-            <div
-              key={user.id}
-              className="p-4 bg-[#0a0a0a] border border-[#333333] rounded hover:border-[#00FF41] transition-colors"
-            >
-              <div className="flex items-start justify-between gap-4">
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-3 mb-2">
-                    <p className="text-white font-medium truncate">{user.name}</p>
-                    {user.is_admin && (
-                      <span className="px-2 py-1 text-xs bg-gradient-to-br from-[rgba(0,255,65,0.2)] to-transparent border border-[#00FF41] rounded text-[#00FF41] font-mono flex-shrink-0">
-                        管理員
-                      </span>
-                    )}
-                    {user.id === currentUserId && (
-                      <span className="px-2 py-1 text-xs bg-[#333333] rounded text-gray-400 font-mono flex-shrink-0">
-                        你
-                      </span>
+          <ul className="border-t border-outline">
+            {users.map((user) => (
+              <li key={user.id} className="py-4 border-b border-outline">
+                <div className="flex items-start justify-between gap-4">
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-3 mb-2">
+                      <p className="text-on-surface font-medium truncate">{user.name}</p>
+                      {user.is_admin && (
+                        <span className="px-2 py-0.5 text-xs border border-on-surface text-on-surface font-semibold flex-shrink-0">
+                          管理員
+                        </span>
+                      )}
+                      {user.id === currentUserId && (
+                        <span className="px-2 py-0.5 text-xs border border-outline text-on-surface-variant flex-shrink-0">
+                          你
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-xs text-on-surface-variant mb-1 truncate">
+                      {user.email}
+                    </p>
+                    <p className="num text-xs text-on-surface-variant">
+                      建立時間：{formatDate(user.created_at)}
+                    </p>
+                    {user.last_sign_in_at && (
+                      <p className="num text-xs text-on-surface-variant">
+                        最後登入：{formatDate(user.last_sign_in_at)}
+                      </p>
                     )}
                   </div>
-                  <p className="text-xs text-gray-500 font-mono mb-1 truncate">
-                    {user.email}
-                  </p>
-                  <p className="text-xs text-gray-600 font-mono">
-                    建立時間：{formatDate(user.created_at)}
-                  </p>
-                  {user.last_sign_in_at && (
-                    <p className="text-xs text-gray-600 font-mono">
-                      最後登入：{formatDate(user.last_sign_in_at)}
-                    </p>
-                  )}
-                </div>
 
-                <button
-                  onClick={() => toggleAdmin(user.id, user.is_admin)}
-                  disabled={user.id === currentUserId}
-                  className={`px-4 py-2 rounded border transition-all font-mono text-sm flex-shrink-0 ${
-                    user.id === currentUserId
-                      ? 'border-[#333333] text-gray-600 cursor-not-allowed'
+                  <button
+                    onClick={() => toggleAdmin(user.id, user.is_admin)}
+                    disabled={user.id === currentUserId}
+                    className="btn-secondary text-sm flex-shrink-0"
+                  >
+                    {user.id === currentUserId
+                      ? '(自己)'
                       : user.is_admin
-                      ? 'border-[#FF0055] text-[#FF0055] hover:bg-[rgba(255,0,85,0.1)]'
-                      : 'border-[#00FF41] text-[#00FF41] hover:bg-[rgba(0,255,65,0.1)]'
-                  }`}
-                >
-                  {user.id === currentUserId
-                    ? '(自己)'
-                    : user.is_admin
-                    ? '移除權限'
-                    : '設為管理員'}
-                </button>
-              </div>
-            </div>
-          ))}
-        </div>
-      </main>
+                      ? '移除權限'
+                      : '設為管理員'}
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </main>
+      </div>
     </div>
   );
 }

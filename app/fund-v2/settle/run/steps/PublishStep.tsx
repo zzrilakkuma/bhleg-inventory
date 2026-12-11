@@ -13,12 +13,12 @@ export default function PublishStep({ text, busy, onBack, onFinish }: {
   };
   return (
     <div>
-      <p className="text-sm text-gray-400 mb-3">步驟 4／4：公布</p>
+      <p className="text-sm text-on-surface-variant mb-3">步驟 4／4：公布</p>
       <Card>
-        <pre className="whitespace-pre-wrap break-words text-sm text-white font-sans tabular-nums">{text}</pre>
+        <pre className="num whitespace-pre-wrap break-words text-sm text-on-surface font-sans">{text}</pre>
       </Card>
       <button type="button" onClick={copy}
-        className="w-full mt-3 py-3 rounded border border-[#333333] text-gray-200 text-base hover:border-[#00FF41]">
+        className="btn-secondary w-full mt-3 min-h-[52px] text-base">
         複製
       </button>
       <StepNav onBack={onBack} onNext={onFinish} nextLabel="完成結算" busy={busy} primary />

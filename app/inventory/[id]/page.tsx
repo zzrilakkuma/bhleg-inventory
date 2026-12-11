@@ -6,6 +6,7 @@ import { useParams, useRouter } from 'next/navigation';
 import { itemsApi, recordsApi } from '@/lib/supabase-client';
 import { motion, AnimatePresence } from 'framer-motion';
 import toast from 'react-hot-toast';
+import { DURATION, EASE_IN, EASE_OUT } from '@/lib/motion';
 
 export default function ItemDetailPage() {
   const params = useParams();
@@ -61,177 +62,170 @@ export default function ItemDetailPage() {
   if (loading) {
     return (
       <div className="flex min-h-screen items-center justify-center">
-        <div className="text-[#00FF41] font-mono">載入中...</div>
+        <div className="text-on-surface-variant">載入中...</div>
       </div>
     );
   }
 
   if (error || !item) {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center px-6">
-        <div className="text-[#FF0055] font-mono mb-4">{error || '找不到此物品'}</div>
-        <button onClick={() => router.back()} className="text-sm text-gray-500 hover:text-[#00FF41] transition-colors font-mono">← 返回上一頁</button>
+      <div className="flex min-h-screen flex-col items-center justify-center px-5">
+        <div className="mb-4 text-center text-error">！{error || '找不到此物品'}</div>
+        <button onClick={() => router.back()} className="text-sm text-on-surface-variant transition-colors hover:text-on-surface">← 返回上一頁</button>
       </div>
     );
   }
 
   const lastImageRecord = history.find(r => r.image_urls && r.image_urls.length > 0);
   const displayImageUrl = lastImageRecord ? lastImageRecord.image_urls[0] : null;
+  const belowThreshold = item.is_regular_item && typeof item.low_stock_threshold === 'number' && item.stock <= item.low_stock_threshold;
 
   return (
-    <div className="flex min-h-screen flex-col px-6 py-8">
+    <div className="mx-auto flex min-h-screen w-full max-w-[480px] flex-col px-5 py-8 md:px-6">
       {/* Lightbox */}
       <AnimatePresence>
         {isLightboxOpen && displayImageUrl && (
           <motion.div
             initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
+            animate={{ opacity: 1, transition: { duration: DURATION.slow, ease: EASE_OUT } }}
+            exit={{ opacity: 0, transition: { duration: DURATION.fast, ease: EASE_IN } }}
             onClick={() => setIsLightboxOpen(false)}
-            className="fixed inset-0 z-50 bg-black/90 flex items-center justify-center p-4 cursor-zoom-out"
+            className="fixed inset-0 z-50 flex cursor-zoom-out items-center justify-center bg-scrim p-4"
           >
-            <motion.img
-              initial={{ scale: 0.9, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              exit={{ scale: 0.9, opacity: 0 }}
+            <img
               src={displayImageUrl}
-              className="max-w-full max-h-full rounded shadow-2xl border border-[#333]"
+              className="max-h-full max-w-full border border-on-surface"
               alt={item.name}
             />
-            <button className="absolute top-6 right-6 text-white/50 hover:text-white text-2xl font-mono">[X]</button>
+            <button className="absolute right-6 top-6 min-h-10 px-2 text-sm text-on-surface">關閉</button>
           </motion.div>
         )}
       </AnimatePresence>
 
       {/* Header */}
       <header className="mb-8">
-        <button onClick={() => router.back()} className="inline-block text-sm text-gray-500 hover:text-[#00FF41] transition-colors font-mono mb-4">← 返回上一頁</button>
-        <h1 className="text-2xl font-bold text-[#00FF41]" style={{ textShadow: '0 0 10px rgba(0, 255, 65, 0.3)' }}>物品詳情</h1>
-        <p className="text-sm text-gray-500 font-mono mt-1">// ITEM_DETAIL</p>
+        <button onClick={() => router.back()} className="mb-6 inline-block text-sm text-on-surface-variant transition-colors hover:text-on-surface">← 返回上一頁</button>
+        <p className="caps">Item</p>
+        <h1 className="page-title">物品詳情</h1>
       </header>
 
-      <main className="w-full max-w-2xl mx-auto space-y-6">
+      <main className="w-full space-y-6">
         {/* 物品基本資訊 */}
-        <div className="p-6 bg-[#0a0a0a] border border-[#00FF41] rounded relative overflow-hidden" style={{ boxShadow: '0 0 10px rgba(0, 255, 65, 0.2)' }}>
-          
-          <div className="flex justify-between items-start gap-4">
+        <div className="border border-outline p-5">
+          <div className="flex items-start justify-between gap-4">
             <div className="flex-1">
-              <h2 className="text-xl font-bold text-white mb-2">
-                {item.is_regular_item && <span className="mr-2">📌</span>}
+              <h2 className="mb-2 font-brand text-xl font-bold text-on-surface">
                 {item.name}
               </h2>
               {item.is_regular_item && (
-                <span className="inline-block px-2 py-1 text-[10px] bg-[rgba(0,255,65,0.1)] border border-[#00FF41] rounded text-[#00FF41] font-mono">常態性備品</span>
+                <span className="badge-offbook">常態性備品</span>
               )}
             </div>
 
             {/* 縮圖區域 */}
             {displayImageUrl && (
-              <button 
+              <button
                 onClick={() => setIsLightboxOpen(true)}
-                className="w-20 h-20 rounded border border-[#333] overflow-hidden flex-shrink-0 hover:border-[#00FF41] transition-all group relative"
+                className="h-20 w-20 flex-shrink-0 overflow-hidden border border-outline transition-colors hover:border-on-surface"
               >
-                <img src={displayImageUrl} alt={item.name} className="w-full h-full object-cover grayscale-[0.5] group-hover:grayscale-0 transition-all" />
-                <div className="absolute inset-0 bg-[#00FF41]/0 group-hover:bg-[#00FF41]/10 flex items-center justify-center">
-                  <span className="text-[10px] text-[#00FF41] opacity-0 group-hover:opacity-100 font-mono">VIEW</span>
-                </div>
+                <img src={displayImageUrl} alt={item.name} className="h-full w-full object-cover" />
               </button>
             )}
           </div>
 
-          <div className="grid grid-cols-2 gap-4 my-6">
+          <div className="my-6 grid grid-cols-2 gap-4">
             <div>
-              <p className="text-xs text-gray-500 font-mono mb-1">類別：</p>
-              <p className="text-white font-medium">{item.category}</p>
+              <p className="mb-1 text-xs text-on-surface-variant">類別：</p>
+              <p className="font-medium text-on-surface">{item.category}</p>
             </div>
             <div>
-              <p className="text-xs text-gray-500 font-mono mb-1">單位：</p>
-              <p className="text-white font-medium">{item.unit}</p>
+              <p className="mb-1 text-xs text-on-surface-variant">單位：</p>
+              <p className="font-medium text-on-surface">{item.unit}</p>
             </div>
           </div>
 
           <div className="mb-4">
-            <p className="text-xs text-gray-500 font-mono mb-1">目前庫存：</p>
-            <p className={`text-3xl font-bold font-mono ${item.stock === 0 ? 'text-[#FF0055]' : 'text-[#00FF41]'}`}>
+            <p className="mb-1 text-xs text-on-surface-variant">目前庫存：</p>
+            <p className="num text-3xl font-bold text-on-surface">
               {item.stock} {item.unit}
+              {item.stock === 0 && <span className="badge-offbook ml-3 align-middle text-on-surface">無庫存</span>}
             </p>
           </div>
 
           {item.location && (
             <div className="mb-4">
-              <p className="text-xs text-gray-500 font-mono mb-1">位置：</p>
-              <p className="text-white">{item.location}</p>
+              <p className="mb-1 text-xs text-on-surface-variant">位置：</p>
+              <p className="text-on-surface">{item.location}</p>
             </div>
           )}
 
           {history.length > 0 && history[0].reason && (
             <div>
-              <p className="text-xs text-gray-500 font-mono mb-1">最近備註：</p>
-              <p className="text-white text-sm">{history[0].reason}</p>
-              <p className="text-[10px] text-gray-600 mt-1 font-mono">{getRelativeTime(history[0].created_at)}</p>
+              <p className="mb-1 text-xs text-on-surface-variant">最近備註：</p>
+              <p className="text-sm text-on-surface">{history[0].reason}</p>
+              <p className="num mt-1 text-xs text-on-surface-variant">{getRelativeTime(history[0].created_at)}</p>
             </div>
           )}
         </div>
 
         {/* 門檻資訊 */}
         {item.is_regular_item && typeof item.low_stock_threshold === 'number' && (
-          <div className="p-4 bg-[#0a0a0a] border border-[#333333] rounded">
-            <p className="text-xs text-gray-500 font-mono mb-1">低庫存門檻：</p>
-            <p className={`text-lg font-mono font-bold ${item.stock <= item.low_stock_threshold ? 'text-[#FF0055]' : 'text-[#00FF41]'}`}>≤ {item.low_stock_threshold} {item.unit}</p>
-            {item.stock <= item.low_stock_threshold && (
-              <div className="mt-3 flex items-center gap-2 px-3 py-2 bg-[rgba(255,0,85,0.1)] border border-[#FF0055] rounded">
-                <span className="text-[#FF0055]">⚠</span>
-                <span className="text-sm text-[#FF0055] font-mono">庫存低於門檻</span>
+          <div className="border border-outline p-4">
+            <p className="mb-1 text-xs text-on-surface-variant">低庫存門檻：</p>
+            <p className="num text-lg font-bold text-on-surface">≤ {item.low_stock_threshold} {item.unit}</p>
+            {belowThreshold && (
+              <div className="caution mt-3">
+                <span className="caution-label">注意</span>庫存低於門檻
               </div>
             )}
           </div>
         )}
 
         {/* 時間資訊 */}
-        <div className="grid grid-cols-2 gap-4 text-xs">
-          <div className="p-3 bg-[#0a0a0a] border border-[#333333] rounded">
-            <p className="text-gray-500 font-mono mb-1">建立時間：</p>
-            <p className="text-gray-300 font-mono">{formatDate(item.created_at)}</p>
+        <div className="grid grid-cols-2 border-y border-outline text-xs">
+          <div className="border-r border-outline py-3 pr-3">
+            <p className="mb-1 text-on-surface-variant">建立時間：</p>
+            <p className="num text-on-surface">{formatDate(item.created_at)}</p>
           </div>
-          <div className="p-3 bg-[#0a0a0a] border border-[#333333] rounded">
-            <p className="text-gray-500 font-mono mb-1">最後更新：</p>
-            <p className="text-gray-300 font-mono">{getRelativeTime(item.updated_at)}</p>
+          <div className="py-3 pl-3">
+            <p className="mb-1 text-on-surface-variant">最後更新：</p>
+            <p className="num text-on-surface">{getRelativeTime(item.updated_at)}</p>
           </div>
         </div>
 
         {/* 快速操作 */}
-        <div className="grid grid-cols-2 gap-4">
-          <Link href={`/record-in?itemId=${item.id}`} className="py-3 px-6 rounded border border-[#00FF41] bg-gradient-to-br from-[rgba(0,255,65,0.1)] to-transparent hover:from-[rgba(0,255,65,0.2)] transition-all text-center">
-            <div className="text-xs text-[#00FF41] font-semibold">+ 記錄入庫</div>
+        <div className="grid grid-cols-2 gap-3">
+          <Link href={`/record-in?itemId=${item.id}`} className="btn-secondary font-semibold">
+            + 記錄入庫
           </Link>
-          <Link href={`/record-out?itemId=${item.id}`} className="py-3 px-6 rounded border border-[#00FF41] bg-gradient-to-br from-[rgba(0,255,65,0.1)] to-transparent hover:from-[rgba(0,255,65,0.2)] transition-all text-center">
-            <div className="text-xs text-[#00FF41] font-semibold">− 記錄出庫</div>
+          <Link href={`/record-out?itemId=${item.id}`} className="btn-secondary font-semibold">
+            − 記錄出庫
           </Link>
         </div>
 
         {/* 歷史記錄 */}
         <div>
-          <h3 className="text-lg font-bold text-[#00FF41] mb-1 font-mono">歷史記錄</h3>
-          <p className="text-sm text-gray-500 font-mono mb-4">// HISTORY</p>
+          <p className="caps">History</p>
+          <h3 className="page-title mb-3">歷史記錄</h3>
           {history.length > 0 ? (
-            <div className="space-y-3">
+            <div className="border-t border-outline">
               {history.map((record) => (
-                <Link key={record.id} href={`/records/${record.id}`} className="block p-4 bg-[#0a0a0a] border border-[#333333] rounded hover:border-[#00FF41] transition-colors">
-                  <div className="flex items-start justify-between mb-2">
+                <Link key={record.id} href={`/records/${record.id}`} className="block border-b border-outline py-4 transition-colors active:bg-surface-container">
+                  <div className="mb-1 flex items-start justify-between">
                     <div className="flex items-center gap-3">
-                      <span className={`text-lg font-bold font-mono ${record.type === 'in' ? 'text-[#00FF41]' : 'text-[#FF0055]'}`}>
+                      <span className={`num text-lg ${record.type === 'in' ? 'font-bold text-on-surface' : 'text-on-surface-variant'}`}>
                         {record.type === 'in' ? '+' : '−'}{record.quantity} {item.unit}
                       </span>
-                      {record.image_urls && record.image_urls.length > 0 && <span className="text-xs text-[#00FF41]">📷</span>}
+                      {record.image_urls && record.image_urls.length > 0 && <span className="badge-offbook">附圖</span>}
                     </div>
-                    <span className="text-xs text-gray-600 font-mono">{getRelativeTime(record.created_at)}</span>
+                    <span className="num text-xs text-on-surface-variant">{getRelativeTime(record.created_at)}</span>
                   </div>
-                  {record.reason && <p className="text-sm text-gray-400 mb-2">{record.reason}</p>}
-                  <div className="flex flex-wrap items-center justify-between gap-y-1 text-xs text-gray-600 font-mono border-t border-[#1a1a1a] pt-3 mt-3">
+                  {record.reason && <p className="mb-1 text-sm text-on-surface">{record.reason}</p>}
+                  <div className="mt-2 flex flex-wrap items-center justify-between gap-y-1 text-xs text-on-surface-variant">
                     <div className="flex items-center gap-2">
-                      <span>{formatDate(record.created_at)}</span>
-                      <span className="opacity-30">|</span>
-                      <span>{record.stock_after} {item.unit}</span>
+                      <span className="num">{formatDate(record.created_at)}</span>
+                      <span>·</span>
+                      <span className="num">{record.stock_after} {item.unit}</span>
                     </div>
                     {record.operator?.name && (
                       <span className="ml-auto">by {record.operator.name}</span>
@@ -241,9 +235,7 @@ export default function ItemDetailPage() {
               ))}
             </div>
           ) : (
-            <div className="p-8 text-center border border-[#333333] border-dashed rounded">
-              <p className="text-gray-500 font-mono">尚無歷史記錄</p>
-            </div>
+            <p className="border-y border-outline py-8 text-center text-on-surface-variant">尚無歷史記錄</p>
           )}
         </div>
       </main>

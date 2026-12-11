@@ -101,59 +101,44 @@ export default function InventoryPage() {
     return 'sufficient'; // 🟢 充足
   };
 
-  // 根據狀態回傳顏色
-  const getStockColor = (status: string) => {
-    if (status === 'critical') return 'text-[#FF0055]'; // 紅色
-    if (status === 'warning') return 'text-[#FFFF00]';  // 黃色
-    return 'text-[#00FF41]'; // 綠色
-  };
-
-
   return (
-    <div className="flex min-h-screen flex-col px-6 py-8">
+    <div className="mx-auto flex min-h-screen w-full max-w-[480px] flex-col px-5 py-8 md:px-6">
       {/* Header */}
       <header className="mb-8">
         <Link
           href="/"
-          className="inline-block text-sm text-gray-500 hover:text-[#00FF41] transition-colors font-mono mb-4"
+          className="mb-6 inline-block text-sm text-on-surface-variant transition-colors hover:text-on-surface"
         >
           ← 返回首頁
         </Link>
-        <h1 className="text-2xl font-bold text-[#00FF41]" style={{
-          textShadow: '0 0 10px rgba(0, 255, 65, 0.3)'
-        }}>
-          查看庫存
-        </h1>
-        <p className="text-sm text-gray-500 font-mono mt-1">// VIEW_INVENTORY</p>
+        <p className="caps">Inventory</p>
+        <h1 className="page-title">查看庫存</h1>
       </header>
 
-      <main className="w-full max-w-2xl mx-auto space-y-6">
+      <main className="w-full space-y-6">
         {/* 搜尋框 */}
         <div>
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="🔍 搜尋物品名稱..."
-            className="w-full px-4 py-3 bg-[#0a0a0a] border border-[#333333] rounded text-white placeholder-gray-600 focus:outline-none focus:border-[#00FF41] transition-colors font-mono"
-            style={{
-              caretColor: '#00FF41'
-            }}
+            placeholder="搜尋物品名稱..."
+            className="field"
           />
         </div>
 
         {/* 類別篩選 */}
         <div>
-          <p className="text-xs text-gray-500 mb-2 font-mono">類別篩選：</p>
+          <p className="mb-2 text-xs text-on-surface-variant">類別篩選：</p>
           <div className="flex flex-wrap gap-2">
             {CATEGORIES.map((cat) => (
               <button
                 key={cat}
                 onClick={() => setSelectedCategory(cat)}
-                className={`px-4 py-2 rounded border transition-all font-mono text-sm ${
+                className={`min-h-10 border px-3 text-sm transition-colors ${
                   selectedCategory === cat
-                    ? 'border-[#00FF41] bg-[rgba(0,255,65,0.1)] text-[#00FF41]'
-                    : 'border-[#333333] bg-[#0a0a0a] text-gray-400 hover:border-[#00FF41] hover:text-white'
+                    ? 'border-primary bg-primary font-semibold text-on-primary'
+                    : 'border-outline text-on-surface hover:bg-on-surface/8'
                 }`}
               >
                 {cat}
@@ -166,10 +151,10 @@ export default function InventoryPage() {
         <div>
           <button
             onClick={() => setShowRegularItemsOnly(!showRegularItemsOnly)}
-            className={`px-4 py-2 rounded border transition-all font-mono text-sm ${
+            className={`min-h-10 border px-3 text-sm transition-colors ${
               showRegularItemsOnly
-                ? 'border-[#00FF41] bg-[rgba(0,255,65,0.1)] text-[#00FF41]'
-                : 'border-[#333333] bg-[#0a0a0a] text-gray-400 hover:border-[#00FF41] hover:text-white'
+                ? 'border-primary bg-primary font-semibold text-on-primary'
+                : 'border-outline text-on-surface hover:bg-on-surface/8'
             }`}
           >
             僅顯示常態性備品
@@ -177,24 +162,24 @@ export default function InventoryPage() {
         </div>
 
         {/* 排序選項 */}
-        <div className="flex items-center gap-3">
-          <p className="text-xs text-gray-500 font-mono">排序：</p>
+        <div className="flex items-center gap-2">
+          <p className="mr-1 text-xs text-on-surface-variant">排序：</p>
           <button
             onClick={() => setSortBy('updated')}
-            className={`px-3 py-2 rounded border transition-all font-mono text-xs ${
+            className={`min-h-10 border px-3 text-sm transition-colors ${
               sortBy === 'updated'
-                ? 'border-[#00FF41] bg-[rgba(0,255,65,0.1)] text-[#00FF41]'
-                : 'border-[#333333] bg-[#0a0a0a] text-gray-400 hover:border-[#00FF41] hover:text-white'
+                ? 'border-primary bg-primary font-semibold text-on-primary'
+                : 'border-outline text-on-surface hover:bg-on-surface/8'
             }`}
           >
             最後更新
           </button>
           <button
             onClick={() => setSortBy('stock')}
-            className={`px-3 py-2 rounded border transition-all font-mono text-xs ${
+            className={`min-h-10 border px-3 text-sm transition-colors ${
               sortBy === 'stock'
-                ? 'border-[#00FF41] bg-[rgba(0,255,65,0.1)] text-[#00FF41]'
-                : 'border-[#333333] bg-[#0a0a0a] text-gray-400 hover:border-[#00FF41] hover:text-white'
+                ? 'border-primary bg-primary font-semibold text-on-primary'
+                : 'border-outline text-on-surface hover:bg-on-surface/8'
             }`}
           >
             庫存量
@@ -202,50 +187,45 @@ export default function InventoryPage() {
         </div>
 
         {/* 物品列表 */}
-        <div className="space-y-3">
+        <div className="border-t border-outline">
           {loading ? (
-            <div className="p-8 text-center border border-[#333333] border-dashed rounded">
-              <p className="text-gray-500 font-mono">載入中...</p>
-            </div>
+            <p className="py-8 text-center text-on-surface-variant">載入中...</p>
           ) : filteredItems.length > 0 ? (
-            filteredItems.map((item) => (
-              <Link
-                key={item.id}
-                href={`/inventory/${item.id}`}
-                className="block p-4 bg-[#0a0a0a] border border-[#333333] rounded hover:border-[#00FF41] transition-colors"
-              >
-                <div className="mb-2">
-                  <p className="text-white font-medium">
-                    {item.is_regular_item && <span className="mr-2">📌</span>}
-                    {item.name}
-                  </p>
-                  {(item as any).last_record?.reason && (
-                    <p className="text-xs text-gray-500 mt-1 line-clamp-1">
-                      // {(item as any).last_record.reason}
+            filteredItems.map((item) => {
+              const low = getStockStatus(item) === 'critical';
+              return (
+                <Link
+                  key={item.id}
+                  href={`/inventory/${item.id}`}
+                  className="flex items-start justify-between gap-4 border-b border-outline py-4 transition-colors active:bg-surface-container"
+                >
+                  <div className="min-w-0 flex-1">
+                    <p className="font-medium text-on-surface">
+                      {item.name}
+                      {item.is_regular_item && <span className="badge-offbook ml-2 align-middle">常備</span>}
                     </p>
-                  )}
-                </div>
-
-                <div className="flex items-center justify-between text-sm">
-                  <div className="flex items-center gap-3 text-gray-500 font-mono">
-                    <span>{item.category}</span>
-                    <span>|</span>
-                    <span className={getStockColor(getStockStatus(item))}>
+                    {(item as any).last_record?.reason && (
+                      <p className="mt-1 line-clamp-1 text-xs text-on-surface-variant">
+                        {(item as any).last_record.reason}
+                      </p>
+                    )}
+                    <p className="mt-1 text-xs text-on-surface-variant">
+                      {item.category} · <span className="num">{getRelativeTime(item.updated_at || item.created_at)}</span>
+                    </p>
+                  </div>
+                  <div className="flex shrink-0 flex-col items-end gap-1">
+                    <span className={`num text-on-surface ${low ? 'font-bold' : ''}`}>
                       {item.stock} {item.unit}
                     </span>
+                    {low && <span className="badge-offbook text-on-surface">庫存不足</span>}
                   </div>
-                  <span className="text-xs text-gray-600 font-mono">
-                    {getRelativeTime(item.updated_at || item.created_at)}
-                  </span>
-                </div>
-              </Link>
-            ))
+                </Link>
+              );
+            })
           ) : (
-            <div className="p-8 text-center border border-[#333333] border-dashed rounded">
-              <p className="text-gray-500 font-mono">
-                {searchQuery ? `找不到「${searchQuery}」` : '此類別暫無物品'}
-              </p>
-            </div>
+            <p className="border-b border-outline py-8 text-center text-on-surface-variant">
+              {searchQuery ? `找不到「${searchQuery}」` : '此類別暫無物品'}
+            </p>
           )}
         </div>
       </main>

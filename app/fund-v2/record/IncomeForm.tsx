@@ -23,7 +23,7 @@ const today = () => {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
-const inputCls = 'w-full bg-black border border-[#333333] rounded px-3 py-2 text-white text-base focus:border-[#00FF41] outline-none';
+const inputCls = 'field';
 const SOURCES: IncomeSource[] = ['donation', 'salon', 'event', 'kitchen', 'reinject', 'loan', 'other'];
 const SOURCE_CHIP: Partial<Record<IncomeSource, string>> = { reinject: '回注' };
 
@@ -166,14 +166,14 @@ export default function IncomeForm({ refs, lastSettledOn, onSaved, draft, source
       <input inputMode="numeric" value={amount} placeholder="0" onBlur={() => setAmtTouched(true)}
         aria-invalid={amtTouched && !(Number(amount) > 0)}
         onChange={(e) => setAmount(e.target.value.replace(/[^\d]/g, ''))}
-        className={`${inputCls} text-2xl py-3 tabular-nums`} />
+        className={`${inputCls} text-2xl py-3 num`} />
       {isDonation && (
         <div className="flex gap-2 mt-2">
           <Chip on={amt === standardAmount} onClick={() => setAmount(String(standardAmount))}>{fmtAmount(standardAmount)}</Chip>
         </div>
       )}
-      {isDonation && months.length === 0 && <p className="text-yellow-400 text-sm mt-2">請選至少一個月</p>}
-      {warning && <p className="text-yellow-400 text-sm mt-2">{warning}</p>}
+      {isDonation && months.length === 0 && <p className="caution mt-2"><span className="caution-label">注意</span>請選至少一個月</p>}
+      {warning && <p className="caution mt-2"><span className="caution-label">注意</span>{warning}</p>}
 
       {isDonation ? (
         <>
@@ -183,14 +183,14 @@ export default function IncomeForm({ refs, lastSettledOn, onSaved, draft, source
             <Chip on={method === 'cash'} onClick={() => setMethod('cash')}>現金</Chip>
           </div>
           {method === 'transfer' ? (
-            <div className="mt-2 ml-2 pl-3 border-l-2 border-[#333333]">
-              <div className="text-xs text-gray-500 mb-2">匯款帳號末五碼</div>
+            <div className="mt-2 ml-2 pl-3 border-l border-outline">
+              <div className="text-xs text-on-surface-variant mb-2">匯款帳號末五碼</div>
               <input inputMode="numeric" maxLength={5} value={last5}
                 onChange={(e) => setLast5(e.target.value.replace(/[^\d]/g, ''))} className={inputCls} />
             </div>
           ) : (
-            <div className="mt-2 ml-2 pl-3 border-l-2 border-[#333333]">
-              <div className="text-xs text-gray-500 mb-2">經手人</div>
+            <div className="mt-2 ml-2 pl-3 border-l border-outline">
+              <div className="text-xs text-on-surface-variant mb-2">經手人</div>
               <div className="flex flex-wrap gap-2">
                 {handlers.map((h) => <Chip key={h.id} on={handlerId === h.id} onClick={() => setHandlerId(h.id)}>{h.name}</Chip>)}
               </div>
@@ -214,28 +214,28 @@ export default function IncomeForm({ refs, lastSettledOn, onSaved, draft, source
 
       {specials.length > 0 && (
         <>
-          <button type="button" onClick={() => setAllocOpen((o) => !o)} className="text-sm text-gray-500 mt-5 block">
+          <button type="button" onClick={() => setAllocOpen((o) => !o)} className="min-h-10 text-sm text-on-surface mt-5 block">
             {allocOpen ? '▾' : '▸'} 指定專款
           </button>
           {allocOpen && (
             <div className="mt-2">
               {specials.map((a) => (
                 <div key={a.id} className="flex items-center gap-3 mb-2">
-                  <span className="w-24 text-sm text-gray-300 shrink-0">{a.name}</span>
+                  <span className="w-24 text-sm text-on-surface shrink-0">{a.name}</span>
                   <input inputMode="numeric" value={alloc[a.id] ?? ''} placeholder="0"
                     onChange={(e) => setAlloc((s) => ({ ...s, [a.id]: e.target.value.replace(/[^\d]/g, '') }))}
-                    className={`${inputCls} tabular-nums`} />
+                    className={`${inputCls} num`} />
                 </div>
               ))}
-              <div className={`text-sm ${remainder < 0 ? 'text-[#FF0055]' : 'text-gray-400'}`}>
-                {remainder < 0 ? `專款超過收入 ${fmtAmount(-remainder)}` : `其餘 ${fmtAmount(remainder)} → 不凍結零用金`}
+              <div className={`text-sm num ${remainder < 0 ? 'text-error' : 'text-on-surface-variant'}`}>
+                {remainder < 0 ? `！專款超過收入 ${fmtAmount(-remainder)}` : `其餘 ${fmtAmount(remainder)} → 不凍結零用金`}
               </div>
             </div>
           )}
         </>
       )}
 
-      <button type="button" onClick={() => setMore((m) => !m)} className="text-sm text-gray-500 mt-5 block">
+      <button type="button" onClick={() => setMore((m) => !m)} className="min-h-10 text-sm text-on-surface mt-5 block">
         {more ? '▾' : '▸'} 更多：{isDonation ? '哪幾個月、代繳、' : ''}留言、日期
       </button>
       {more && (
@@ -257,15 +257,15 @@ export default function IncomeForm({ refs, lastSettledOn, onSaved, draft, source
           <textarea value={message} onChange={(e) => setMessage(e.target.value)} rows={2} className={inputCls} />
           <SectionLabel>日期</SectionLabel>
           <input type="date" value={date} onChange={(e) => setDate(e.target.value || today())} className={inputCls} />
-          {(() => { const w = backdateWarning(date, lastSettledOn); return w ? <p className="text-xs text-yellow-400 mt-1">{w}</p> : null; })()}
+          {(() => { const w = backdateWarning(date, lastSettledOn); return w ? <p className="caution mt-2"><span className="caution-label">注意</span>{w}</p> : null; })()}
         </div>
       )}
 
-      <div className="mt-6 text-sm text-gray-400 min-h-5">
+      <div className="mt-6 text-sm text-on-surface-variant min-h-5 num">
         {impact === null ? '' : `本筆對不凍結零用金：+${fmtAmount(impact)}`}
       </div>
       <button type="button" disabled={!ready || busy} onClick={submit}
-        className="w-full mt-2 py-3 rounded border border-[#00FF41] text-[#00FF41] text-base disabled:opacity-40">
+        className="btn-primary w-full mt-2">
         {busy ? '寫入中...' : '記下'}
       </button>
     </div>

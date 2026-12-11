@@ -11,8 +11,8 @@ import {
 import { memberDisplayName, todayISO, type FundMember } from '@/lib/fund';
 import { Card, SectionLabel, Sheet } from '../../ui';
 
-const inputCls = 'bg-black border border-[#333333] rounded px-3 py-2 text-white text-base focus:border-[#00FF41] outline-none w-full';
-const btnCls = 'px-3 py-2 rounded text-sm border border-[#333333] hover:border-[#00FF41]';
+const inputCls = 'field';
+const btnCls = 'btn-secondary text-sm';
 type Mode = 'view' | 'exit';
 
 export default function Members() {
@@ -96,19 +96,19 @@ export default function Members() {
   return (
     <div>
       <SectionLabel>成員</SectionLabel>
-      {err && <p role="alert" className="text-[#FF0055] text-sm mb-3">{err}</p>}
-      {!members && !err && <p className="text-gray-500 text-sm">載入中...</p>}
+      {err && <p role="alert" className="error-banner mb-3">！{err}</p>}
+      {!members && !err && <p className="text-on-surface-variant text-sm">載入中...</p>}
       {members && (
         <>
           {missingJoined > 0 && (
-            <p className="text-sm text-amber-400 mb-2">{missingJoined} 位成員尚未填加入日</p>
+            <p className="caution mb-2"><span className="caution-label">注意</span>{missingJoined} 位成員尚未填加入日</p>
           )}
           <Card>
             {sorted.map((m) => (
               <button key={m.id} type="button" onClick={() => open(m)}
-                className={`w-full text-left py-3 border-b border-[#222222] last:border-b-0 flex items-center justify-between gap-3 ${isOut(m) ? 'text-gray-500' : ''}`}>
+                className={`w-full text-left py-3 border-b border-outline last:border-b-0 flex items-center justify-between gap-3 ${isOut(m) ? 'text-on-surface-variant' : ''}`}>
                 <span className="text-sm">{memberDisplayName(m)}</span>
-                <span className="text-xs tabular-nums text-gray-500 text-right">
+                <span className="num text-xs text-on-surface-variant text-right">
                   加入 {m.joined_at ?? '—'}{m.left_at ? `／退出 ${m.left_at}` : ''}
                 </span>
               </button>
@@ -119,13 +119,13 @@ export default function Members() {
       <Sheet open={!!current} onClose={close} title={current ? memberDisplayName(current) : undefined}>
         {current && (
           <div className="space-y-3">
-            {current.exit_note && <p className="text-sm text-gray-400">退出說明：{current.exit_note}</p>}
+            {current.exit_note && <p className="text-sm text-on-surface-variant">退出說明：{current.exit_note}</p>}
             {isOut(current) ? (
               <>
                 <label className="block text-sm">加入日
                   <input type="date" value={joined} onChange={(e) => { setJoined(e.target.value); setFieldErr(null); }} className={`${inputCls} mt-1`} />
                 </label>
-                {fieldErr && <p role="alert" className="text-[#FF0055] text-sm">{fieldErr}</p>}
+                {fieldErr && <p role="alert" className="text-error text-sm">！{fieldErr}</p>}
                 <button type="button" disabled={busy} onClick={rejoin} className={btnCls}>重新加入</button>
               </>
             ) : mode === 'view' ? (
@@ -133,7 +133,7 @@ export default function Members() {
                 <label className="block text-sm">加入日
                   <input type="date" value={joined} onChange={(e) => { setJoined(e.target.value); setFieldErr(null); }} className={`${inputCls} mt-1`} />
                 </label>
-                {fieldErr && <p role="alert" className="text-[#FF0055] text-sm">{fieldErr}</p>}
+                {fieldErr && <p role="alert" className="text-error text-sm">！{fieldErr}</p>}
                 <div className="flex gap-2">
                   <button type="button" disabled={busy} onClick={saveJoined} className={btnCls}>存加入日</button>
                   <button type="button" onClick={() => { setMode('exit'); setFieldErr(null); }} className={btnCls}>退出</button>
@@ -147,11 +147,11 @@ export default function Members() {
                 <label className="block text-sm">退出說明
                   <input value={note} onChange={(e) => setNote(e.target.value)} className={`${inputCls} mt-1`} />
                 </label>
-                {warning && <p className="text-sm text-amber-400">{warning}</p>}
-                {current.user_id && accountants.has(current.user_id) && <p className="text-sm text-amber-400">這位成員是會計，退出後請到「角色」改為參與者</p>}
-                {fieldErr && <p role="alert" className="text-[#FF0055] text-sm">{fieldErr}</p>}
+                {warning && <p className="caution"><span className="caution-label">注意</span>{warning}</p>}
+                {current.user_id && accountants.has(current.user_id) && <p className="caution"><span className="caution-label">注意</span>這位成員是會計，退出後請到「角色」改為參與者</p>}
+                {fieldErr && <p role="alert" className="text-error text-sm">！{fieldErr}</p>}
                 <div className="flex gap-2">
-                  <button type="button" disabled={busy} onClick={confirmExit} className={btnCls}>確定退出</button>
+                  <button type="button" disabled={busy} onClick={confirmExit} className="btn-danger text-sm">確定退出</button>
                   <button type="button" onClick={() => { setMode('view'); setFieldErr(null); }} className={btnCls}>返回</button>
                 </div>
               </>

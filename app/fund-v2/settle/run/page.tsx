@@ -39,7 +39,7 @@ const seqFor = async (date: string) => {
 export default function SettleRunPage() {
   return (
     <RoleGate accountant>
-      <Suspense fallback={<p className="text-gray-500 text-sm">載入中...</p>}>
+      <Suspense fallback={<p className="text-on-surface-variant text-sm">載入中...</p>}>
         <Wizard />
       </Suspense>
     </RoleGate>
@@ -200,38 +200,39 @@ function Wizard() {
 
   return (
     <div className="max-w-lg">
-      <h1 className="text-xl font-bold">{Number(month.slice(5))} 月結算</h1>
-      <div className="text-sm text-gray-400 mt-1 flex flex-wrap items-center gap-x-1">
+      <p className="caps">Settlement</p>
+      <h1 className="page-title">{Number(month.slice(5))} 月結算</h1>
+      <div className="text-sm text-on-surface-variant mt-1 flex flex-wrap items-center gap-x-1">
         <span>結算日</span>
         {editDate && !written ? (
           <input type="date" value={date} autoFocus min={minDate || undefined}
             onChange={(e) => setDate(e.target.value || todayISO())} onBlur={() => setEditDate(false)}
-            className="bg-black border border-[#333333] rounded px-2 py-1 text-white text-sm" />
+            className="bg-surface-container border border-outline px-2 py-1 text-on-surface text-sm" />
         ) : (
           <button type="button" disabled={!!written} onClick={() => setEditDate(true)}
-            className={`tabular-nums text-white ${written ? '' : 'underline decoration-dotted underline-offset-4'}`}>
+            className={`num text-on-surface ${written ? '' : 'underline decoration-dotted underline-offset-4'}`}>
             {md(date)}
           </button>
         )}
         <span>（章程 {dueDay} 日{late > 0 ? `，延後 ${late} 天` : ''}）</span>
       </div>
-      {dateTooEarly && <p role="alert" className="text-[#FF0055] text-xs mt-1">{earlyMsg}</p>}
+      {dateTooEarly && <p role="alert" className="text-error text-xs mt-1">！{earlyMsg}</p>}
 
       <div className="mt-4 mb-5" role="group" aria-label="結算步驟">
         <div className="flex gap-1">
           {STEPS.map((_, i) => (
-            <div key={i} className={`flex-1 h-1 rounded ${i < step ? 'bg-[#00FF41]' : 'bg-[#222222]'}`} />
+            <div key={i} className={`flex-1 h-1 ${i < step ? 'bg-primary' : 'bg-outline-variant'}`} />
           ))}
         </div>
         <div className="flex gap-1 mt-1 text-xs">
           {STEPS.map((s, i) => (
-            <div key={s} aria-current={i + 1 === step ? "step" : undefined} className={`flex-1 ${i + 1 === step ? 'text-[#00FF41]' : 'text-gray-500'}`}>{i + 1} {s}</div>
+            <div key={s} aria-current={i + 1 === step ? "step" : undefined} className={`flex-1 ${i + 1 === step ? 'text-on-surface font-semibold' : 'text-on-surface-variant'}`}>{i + 1} {s}</div>
           ))}
         </div>
       </div>
 
-      {err && <p role="alert" className="text-[#FF0055] text-sm mb-3">{err}</p>}
-      {!refs && !err && <p className="text-gray-500 text-sm">載入中...</p>}
+      {err && <p role="alert" className="error-banner mb-3">！{err}</p>}
+      {!refs && !err && <p className="text-on-surface-variant text-sm">載入中...</p>}
 
       {refs && step === 1 && (
         <ClaimStep snapshot={snap} unclaimed={unclaimed} loans={loans} checked={checked}
@@ -252,9 +253,9 @@ function Wizard() {
       )}
       {refs && step === 3 && previewError && (
         <div>
-          <p role="alert" className="text-[#FF0055] text-sm">無法產生預覽：{previewError}</p>
+          <p role="alert" className="error-banner">！無法產生預覽：{previewError}</p>
           <button type="button" onClick={() => setStep(2)}
-            className="w-full sm:w-auto mt-4 px-6 py-3 rounded border border-[#333333] text-gray-300">上一步</button>
+            className="btn-secondary w-full sm:w-auto mt-4 px-6 min-h-[52px]">上一步</button>
         </div>
       )}
       {refs && step === 3 && preview && (

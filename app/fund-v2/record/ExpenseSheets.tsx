@@ -10,8 +10,8 @@ import { buildGroupSummaryWrite, groupSummaryDefaultDate } from '@/lib/fund-v2/e
 import { nextSeq } from '@/lib/fund-v2/seq';
 import { Sheet } from '../ui';
 
-const inputCls = 'w-full bg-black border border-[#333333] rounded px-3 py-2 text-white text-base focus:border-[#00FF41] outline-none';
-const btnCls = 'w-full mt-4 py-3 rounded border border-[#00FF41] text-[#00FF41] disabled:opacity-40';
+const inputCls = 'field';
+const btnCls = 'btn-primary w-full mt-4';
 
 export function GroupSummarySheet({ open, onClose, refs, onDone }: {
   open: boolean; onClose: () => void; refs: Refs; onDone: () => void;
@@ -57,26 +57,26 @@ export function GroupSummarySheet({ open, onClose, refs, onDone }: {
 
   return (
     <Sheet open={open} onClose={onClose} title="小組彙整">
-      {groups.length === 0 ? <p className="text-sm text-gray-500">沒有小組科目</p> : (
+      {groups.length === 0 ? <p className="text-sm text-on-surface-variant">沒有小組科目</p> : (
         <>
-          <div className="text-xs text-gray-500 mb-1">小組</div>
+          <div className="text-xs text-on-surface-variant mb-1">小組</div>
           <select value={accountId} onChange={(e) => setAccountId(Number(e.target.value))} className={inputCls}>
             {groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
           </select>
-          <div className="text-xs text-gray-500 mb-1 mt-3">月份</div>
+          <div className="text-xs text-on-surface-variant mb-1 mt-3">月份</div>
           <input type="month" value={month} onChange={(e) => changeMonth(e.target.value)} className={inputCls} />
-          <label htmlFor="group-summary-date" className="block text-xs text-gray-500 mb-1 mt-3">日期</label>
+          <label htmlFor="group-summary-date" className="block text-xs text-on-surface-variant mb-1 mt-3">日期</label>
           <input id="group-summary-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} className={inputCls} />
-          <div className="text-xs text-gray-500 mb-1 mt-3">項目</div>
+          <div className="text-xs text-on-surface-variant mb-1 mt-3">項目</div>
           {items.map((it, i) => (
             <div key={i} className="flex gap-2 mb-2">
               <input value={it.desc} placeholder="說明" onChange={(e) => set(i, { desc: e.target.value })} className={inputCls} />
-              <input inputMode="numeric" value={it.amount} placeholder="金額" className={`${inputCls} w-28 tabular-nums`}
+              <input inputMode="numeric" value={it.amount} placeholder="金額" className={`${inputCls} !w-28 shrink-0 num`}
                 onChange={(e) => set(i, { amount: e.target.value.replace(/[^\d]/g, '') })} />
             </div>
           ))}
-          <button type="button" className="text-sm text-gray-400" onClick={() => setItems((l) => [...l, { desc: '', amount: '' }])}>＋ 加一項</button>
-          <div className="text-sm text-gray-400 mt-3">合計 −{fmtAmount(total)}</div>
+          <button type="button" className="btn-secondary text-sm" onClick={() => setItems((l) => [...l, { desc: '', amount: '' }])}>＋ 加一項</button>
+          <div className="text-sm text-on-surface-variant mt-3 num">合計 −{fmtAmount(total)}</div>
           <button type="button" className={btnCls} disabled={!valid.length || busy || !monthOk || !dateOk} onClick={submit}>
             {busy ? '寫入中...' : '記下'}
           </button>

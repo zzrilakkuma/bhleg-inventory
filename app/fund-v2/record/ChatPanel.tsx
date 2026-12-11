@@ -18,7 +18,7 @@ type TxPart = { occurred_on: string; amount: number };
 type Img = { mediaType: 'image/jpeg'; data: string; bytes: number };
 type Bubble = { role: 'user' | 'assistant'; text: string; images?: string[]; notices?: string[] };
 
-const inputCls = 'w-full bg-black border border-[#333333] rounded px-3 py-2 text-white text-base focus:border-[#00FF41] outline-none';
+const inputCls = 'field';
 const first = <T,>(x: T | T[] | null | undefined): T | undefined => (Array.isArray(x) ? x[0] : x ?? undefined);
 
 /** page 用：草稿在表單中存檔後，把該卡標成已寫入（同一筆不可再從對話寫入）。 */
@@ -171,44 +171,44 @@ export default function ChatPanel({ refs, snapshot, lastSettledOn, onSaved, onEd
     <div>
       <div className="flex justify-end mb-3">
         <button type="button" onClick={askReset} disabled={busy || writing}
-          className="px-3 py-1 rounded border border-[#333333] text-sm text-gray-400 disabled:opacity-40">開新對話</button>
+          className="btn-secondary text-sm">開新對話</button>
       </div>
       {confirmReset && (
-        <div role="alert" className="mb-3 rounded border border-yellow-400 p-3 text-sm text-yellow-400">
-          還有 {unwritten.length} 筆草稿未寫入，開新對話會清掉。
+        <div role="alert" className="caution mb-3">
+          <span className="caution-label">注意</span>還有 {unwritten.length} 筆草稿未寫入，開新對話會清掉。
           <div className="flex gap-2 mt-2">
-            <button type="button" onClick={reset} className="px-3 py-1 rounded border border-yellow-400">清掉並開新對話</button>
-            <button type="button" onClick={() => setConfirmReset(false)} className="px-3 py-1 rounded border border-[#333333] text-gray-400">取消</button>
+            <button type="button" onClick={reset} className="btn-danger text-sm">清掉並開新對話</button>
+            <button type="button" onClick={() => setConfirmReset(false)} className="btn-secondary text-sm">取消</button>
           </div>
         </div>
       )}
 
       {bubbles.length === 0 && (
-        <p className="text-sm text-gray-500 mb-4">說一句話或拍張發票，例如「昨天全聯咖啡豆 649 蘭室代墊」。也可以問「沙龍專款還剩多少」。</p>
+        <p className="text-sm text-on-surface-variant mb-4">說一句話或拍張發票，例如「昨天全聯咖啡豆 649 蘭室代墊」。也可以問「沙龍專款還剩多少」。</p>
       )}
       <div className="space-y-3 mb-4">
         {bubbles.map((b, i) => (
           <div key={i} className={b.role === 'user' ? 'flex justify-end' : ''}>
-            <div className={`max-w-[85%] rounded px-3 py-2 text-sm whitespace-pre-wrap break-words ${b.role === 'user'
-              ? 'bg-[rgba(0,255,65,0.1)] border border-[#00FF41]/40 text-white' : 'border border-[#333333] text-gray-200'}`}>
+            <div className={`max-w-[85%] px-3 py-2 text-sm whitespace-pre-wrap break-words ${b.role === 'user'
+              ? 'bg-surface-container border border-outline text-on-surface' : 'border-l border-outline text-on-surface'}`}>
               {b.images && b.images.length > 0 && (
-                <div className="flex gap-1 mb-1">{b.images.map((src, j) => <img key={j} src={src} alt="" className="h-16 w-16 object-cover rounded" />)}</div>
+                <div className="flex gap-1 mb-1">{b.images.map((src, j) => <img key={j} src={src} alt="" className="h-16 w-16 object-cover" />)}</div>
               )}
               {b.text}
-              {b.notices?.map((n) => <p key={n} className="mt-1 text-yellow-400">{n}</p>)}
+              {b.notices?.map((n) => <p key={n} className="caution mt-1"><span className="caution-label">注意</span>{n}</p>)}
             </div>
           </div>
         ))}
-        {busy && <p className="text-sm text-gray-500">思考中...</p>}
+        {busy && <p className="text-sm text-on-surface-variant">思考中...</p>}
       </div>
 
       {drafts.length > 0 && (
         <div className="space-y-3 mb-4">
-          <div className="flex items-center justify-between text-xs text-gray-500">
-            <span><span className="text-yellow-400">黃色</span>＝推測，請確認</span>
+          <div className="flex items-center justify-between text-xs text-on-surface-variant">
+            <span><span className="text-on-surface underline decoration-dotted underline-offset-4">虛線底</span>＝推測，請確認</span>
             {writable.length > 1 && (
               <button type="button" onClick={() => write(writable)} disabled={writing || busy}
-                className="px-3 py-1 rounded border border-[#00FF41] text-[#00FF41] text-sm disabled:opacity-40">全部寫入（{writable.length}）</button>
+                className="btn-primary !min-h-10 text-sm">全部寫入（{writable.length}）</button>
             )}
           </div>
           {drafts.map((d) => (
@@ -221,20 +221,20 @@ export default function ChatPanel({ refs, snapshot, lastSettledOn, onSaved, onEd
         </div>
       )}
 
-      {err && <p role="alert" className="text-[#FF0055] text-sm mb-2">{err}</p>}
+      {err && <p role="alert" className="error-banner mb-2">！{err}</p>}
       {images.length > 0 && (
         <div className="flex gap-2 mb-2">
           {images.map((im, i) => (
             <div key={i} className="relative">
-              <img src={`data:image/jpeg;base64,${im.data}`} alt={`附圖 ${i + 1}`} className="h-16 w-16 object-cover rounded border border-[#333333]" />
+              <img src={`data:image/jpeg;base64,${im.data}`} alt={`附圖 ${i + 1}`} className="h-16 w-16 object-cover border border-outline" />
               <button type="button" aria-label={`移除附圖 ${i + 1}`} onClick={() => setImages((xs) => xs.filter((_, j) => j !== i))}
-                className="absolute -top-2 -right-2 h-6 w-6 rounded-full bg-black border border-[#333333] text-xs text-gray-400">×</button>
+                className="absolute -top-2 -right-2 h-6 w-6 bg-surface-container border border-outline text-xs text-on-surface">×</button>
             </div>
           ))}
         </div>
       )}
       <div className="flex gap-2 items-end">
-        <label className={`shrink-0 h-11 w-11 flex items-center justify-center rounded border border-[#333333] text-lg ${
+        <label className={`shrink-0 h-12 w-12 flex items-center justify-center border border-outline text-lg hover:bg-on-surface/8 ${
           busy || compressing || images.length >= LIMITS.maxImages ? 'opacity-40 pointer-events-none' : 'cursor-pointer'}`} aria-label="拍照或選照片">
           📷
           <input ref={fileRef} type="file" accept="image/*" capture="environment" multiple className="hidden"
@@ -243,7 +243,7 @@ export default function ChatPanel({ refs, snapshot, lastSettledOn, onSaved, onEd
         <textarea value={text} onChange={(e) => setText(e.target.value)} rows={2} placeholder="記一筆或問一個問題"
           className={`${inputCls} resize-none`} />
         <button type="button" onClick={send} disabled={busy || writing || compressing || (!text.trim() && !images.length)}
-          className="shrink-0 h-11 px-4 rounded border border-[#00FF41] text-[#00FF41] text-sm disabled:opacity-40">送出</button>
+          className="btn-primary shrink-0 !min-h-12 text-sm">送出</button>
       </div>
     </div>
   );

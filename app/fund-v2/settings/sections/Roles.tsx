@@ -7,7 +7,7 @@ import type { FundMember } from '@/lib/fund';
 import { canChange, roleErrorText, roleRows, setRole, type RoleRow } from '@/lib/fund-v2/roles';
 import { Card, SectionLabel } from '../../ui';
 
-const btnCls = 'px-3 py-2 rounded text-sm border border-[#333333] hover:border-[#00FF41] disabled:opacity-40';
+const btnCls = 'btn-secondary text-sm shrink-0';
 
 export default function Roles() {
   const [rows, setRows] = useState<RoleRow[] | null>(null);
@@ -47,18 +47,18 @@ export default function Roles() {
   return (
     <div className="mt-8">
       <SectionLabel>角色</SectionLabel>
-      {err && <p role="alert" className="text-[#FF0055] text-sm mb-3">{err}</p>}
-      {!rows && !err && <p className="text-gray-500 text-sm">載入中...</p>}
+      {err && <p role="alert" className="error-banner mb-3">！{err}</p>}
+      {!rows && !err && <p className="text-on-surface-variant text-sm">載入中...</p>}
       {rows && (
         <Card>
           {rows.map((r) => {
             const to = r.role === 'accountant' ? 'member' : 'accountant';
             const check = canChange(r, to, rows, selfId);
             return (
-              <div key={r.member_id} className="py-2 border-b border-[#222222] last:border-b-0 flex items-center justify-between gap-3">
+              <div key={r.member_id} className="py-2 border-b border-outline last:border-b-0 flex items-center justify-between gap-3">
                 <div className="min-w-0">
-                  <div className="text-sm">{r.nickname}　<span className={r.role === 'accountant' ? 'text-[#00FF41]' : 'text-gray-400'}>{r.role === 'accountant' ? '會計' : '參與者'}</span>{r.exited && <span className="ml-2 text-xs text-gray-500 border border-[#333333] rounded px-1">已退出</span>}</div>
-                  {!check.ok && <div id={`role-why-${r.member_id}`} className="text-xs text-gray-500">{check.reason}</div>}
+                  <div className="text-sm">{r.nickname}　<span className={r.role === 'accountant' ? 'text-on-surface font-semibold' : 'text-on-surface-variant'}>{r.role === 'accountant' ? '會計' : '參與者'}</span>{r.exited && <span className="ml-2 text-xs text-on-surface-variant border border-outline px-1">已退出</span>}</div>
+                  {!check.ok && <div id={`role-why-${r.member_id}`} className="text-xs text-on-surface-variant">{check.reason}</div>}
                 </div>
                 <button type="button" disabled={busy || !check.ok} onClick={() => change(r, to)}
                   aria-label={to === 'accountant' ? `把 ${r.nickname} 設為會計` : `把 ${r.nickname} 改為參與者`}

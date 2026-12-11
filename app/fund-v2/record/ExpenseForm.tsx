@@ -22,7 +22,7 @@ const today = () => {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
-const inputCls = 'w-full bg-black border border-[#333333] rounded px-3 py-2 text-white text-base focus:border-[#00FF41] outline-none';
+const inputCls = 'field';
 
 type RecentExpense = FundExpense;
 
@@ -276,8 +276,8 @@ export default function ExpenseForm({ refs, lastSettledOn, onSaved, draft, sourc
 
   return (
     <div>
-      {payErr && <div role="alert" className="mb-4 rounded border border-[#FF0055] p-3 text-sm text-[#FF0055]"><div>{payErr}</div>
-        <button type="button" onClick={() => setPayErr(null)} className="mt-2 px-3 py-1 rounded border border-[#FF0055]">知道了</button>
+      {payErr && <div role="alert" className="error-banner mb-4"><div>！{payErr}</div>
+        <button type="button" onClick={() => setPayErr(null)} className="mt-2 min-h-10 px-3 border border-on-error-container text-on-error-container">知道了</button>
       </div>}
       {templates.length > 0 && (
         <>
@@ -303,7 +303,7 @@ export default function ExpenseForm({ refs, lastSettledOn, onSaved, draft, sourc
       <input inputMode="numeric" value={amount} placeholder="0" onBlur={() => setAmtTouched(true)}
         aria-invalid={amtTouched && !(Number(amount) > 0)}
         onChange={(e) => setAmount(e.target.value.replace(/[^\d]/g, ''))}
-        className={`${inputCls} text-2xl py-3 tabular-nums`} />
+        className={`${inputCls} text-2xl py-3 num`} />
 
       <SectionLabel>付給誰</SectionLabel>
       <input list="fund-vendor-list" value={vendor} onChange={(e) => onVendor(e.target.value)}
@@ -318,20 +318,20 @@ export default function ExpenseForm({ refs, lastSettledOn, onSaved, draft, sourc
       <div className="flex flex-wrap gap-2">
         {storages.map((s) => <Chip key={s.id} on={from === s.id} onClick={() => setFrom(s.id)}>{s.name}</Chip>)}
       </div>
-      <label className="flex items-center gap-3 mt-3 py-2 text-base text-gray-200">
+      <label className="flex items-center gap-3 mt-3 py-2 text-base text-on-surface">
         <input type="checkbox" checked={advance} onChange={(e) => { setAdvance(e.target.checked); setAdvMemberId(null); setAdvancerId(e.target.checked && orgAdvancers.length === 1 ? orgAdvancers[0].id : null); }}
-          className="w-5 h-5 accent-[#00FF41]" />
+          className="w-5 h-5 accent-primary" />
         我先墊的，之後在「算」決定要不要請款
       </label>
       {advance && (
-        <div className="mt-2 ml-2 pl-3 border-l-2 border-[#333333]">
-          <div className="text-xs text-gray-500 mb-2">誰墊的</div>
+        <div className="mt-2 ml-2 pl-3 border-l border-outline">
+          <div className="text-xs text-on-surface-variant mb-2">誰墊的</div>
           <div className="flex flex-wrap gap-2">
             {orgAdvancers.map((a) => <Chip key={a.id} on={advancerId === a.id} onClick={() => pickAdvancer(a.id)}>{a.name}</Chip>)}
             {!showMembers && pickedMember && <Chip on onClick={() => setShowMembers(true)}>{pickedMember.nickname}</Chip>}
             {!showMembers && !pickedMember && advancer?.member_id != null && <Chip on onClick={() => setShowMembers(true)}>{advancer.name}</Chip>}
           </div>
-          <button type="button" onClick={() => setShowMembers((v) => !v)} className="mt-3 py-2 text-sm text-gray-300">
+          <button type="button" onClick={() => setShowMembers((v) => !v)} className="mt-3 min-h-10 text-sm text-on-surface">
             {showMembers ? '▾' : '▸'} 其他成員
           </button>
           {showMembers && (
@@ -339,13 +339,31 @@ export default function ExpenseForm({ refs, lastSettledOn, onSaved, draft, sourc
               {activeMembers.map((m) => <Chip key={m.id} on={isMemberOn(m.id)} onClick={() => pickMember(m.id)}>{m.nickname}</Chip>)}
             </div>
           )}
-          <div className="text-xs text-gray-500 mt-2">先不算進支出。請款時從上面選的存放付出；放棄就永遠不算</div>
+          <div className="text-xs text-on-surface-variant mt-2">先不算進支出。請款時從上面選的存放付出；放棄就永遠不算</div>
+        </div>
+      )}
+
+      <SectionLabel>憑證（發票號碼等）</SectionLabel>
+      <div className="flex gap-2">
+        <input value={voucher} onChange={(e) => setVoucher(e.target.value)} placeholder="發票號碼，或拍照" className={inputCls} />
+        <button type="button" onClick={() => photoInput.current?.click()} disabled={photoBusy} aria-label="拍憑證照片"
+          className="shrink-0 min-h-12 px-4 border border-outline text-xl hover:bg-on-surface/8 active:bg-surface-container disabled:opacity-40">📷</button>
+        <input ref={photoInput} type="file" accept="image/*" capture="environment" className="hidden"
+          onChange={(e) => onPhoto(e.target.files?.[0])} />
+      </div>
+      {photoBusy && <p className="text-xs text-on-surface-variant mt-2">處理照片中...</p>}
+      {photo && (
+        <div className="flex items-center gap-3 mt-2">
+          {/* eslint-disable-next-line @next/next/no-img-element -- 本機預覽的 blob URL */}
+          <img src={photo.url} alt="憑證照片預覽" className="w-20 h-20 object-cover border border-outline" />
+          <button type="button" onClick={() => photoInput.current?.click()} className="py-2 text-sm text-on-surface underline underline-offset-4">重拍</button>
+          <button type="button" onClick={() => setPhoto(null)} className="py-2 text-sm text-on-surface-variant underline underline-offset-4">移除</button>
         </div>
       )}
 
       <button type="button" onClick={() => setMore((m) => !m)} aria-expanded={more}
-        className="w-full mt-5 py-3 px-3 rounded border border-[#333333] text-left text-base text-gray-300 hover:border-[#00FF41]">
-        {more ? '▾' : '▸'} 更多：標籤、憑證、備註、日期、科目
+        className="w-full mt-6 min-h-12 px-3 border border-outline text-left text-base text-on-surface transition-colors duration-150 hover:bg-on-surface/8 active:bg-surface-container">
+        {more ? '▾' : '▸'} 更多：標籤、備註、日期、科目
       </button>
       {more && (
         <div className="mt-2">
@@ -357,31 +375,14 @@ export default function ExpenseForm({ refs, lastSettledOn, onSaved, draft, sourc
               </div>
             </div>
           ))}
-          <SectionLabel>憑證（發票號碼等）</SectionLabel>
-          <div className="flex gap-2">
-            <input value={voucher} onChange={(e) => setVoucher(e.target.value)} placeholder="發票號碼，或拍照" className={inputCls} />
-            <button type="button" onClick={() => photoInput.current?.click()} disabled={photoBusy} aria-label="拍憑證照片"
-              className="shrink-0 px-4 rounded border border-[#333333] text-xl hover:border-[#00FF41] disabled:opacity-40">📷</button>
-            <input ref={photoInput} type="file" accept="image/*" capture="environment" className="hidden"
-              onChange={(e) => onPhoto(e.target.files?.[0])} />
-          </div>
-          {photoBusy && <p className="text-xs text-gray-500 mt-2">處理照片中...</p>}
-          {photo && (
-            <div className="flex items-center gap-3 mt-2">
-              {/* eslint-disable-next-line @next/next/no-img-element -- 本機預覽的 blob URL */}
-              <img src={photo.url} alt="憑證照片預覽" className="w-20 h-20 object-cover rounded border border-[#333333]" />
-              <button type="button" onClick={() => photoInput.current?.click()} className="py-2 text-sm text-gray-300 underline underline-offset-4">重拍</button>
-              <button type="button" onClick={() => setPhoto(null)} className="py-2 text-sm text-gray-400 underline underline-offset-4">移除</button>
-            </div>
-          )}
           <SectionLabel>備註</SectionLabel>
           <textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} className={inputCls} />
           <SectionLabel>日期</SectionLabel>
           <input type="date" value={date} onChange={(e) => setDate(e.target.value || today())} className={inputCls} />
-          {(() => { const w = backdateWarning(date, lastSettledOn); return w ? <p className="text-xs text-yellow-400 mt-1">{w}</p> : null; })()}
+          {(() => { const w = backdateWarning(date, lastSettledOn); return w ? <p className="caution mt-2"><span className="caution-label">注意</span>{w}</p> : null; })()}
           <SectionLabel>科目</SectionLabel>
           {advance ? (
-            <div className="text-xs text-gray-500">代墊請款一律入不凍結零用金</div>
+            <div className="text-xs text-on-surface-variant">代墊請款一律入不凍結零用金</div>
           ) : (
             <div className="flex flex-wrap gap-2">
               {refs.accounts.filter((a) => a.active && a.kind !== 'reserve').map((a) => (
@@ -390,19 +391,19 @@ export default function ExpenseForm({ refs, lastSettledOn, onSaved, draft, sourc
             </div>
           )}
           <div className="flex gap-4 mt-5 text-sm">
-            <button type="button" onClick={() => setGroupOpen(true)} className="text-gray-400 underline underline-offset-4">小組彙整</button>
+            <button type="button" onClick={() => setGroupOpen(true)} className="min-h-10 text-on-surface underline underline-offset-4">小組彙整</button>
           </div>
         </div>
       )}
 
-      <div className="mt-6 text-sm text-gray-400 min-h-5">
+      <div className="mt-6 text-sm text-on-surface-variant min-h-5 num">
         {preview === null ? '' : advance
           ? '之後請款：先不算進支出'
           : preview === 0 ? '本筆對不凍結零用金：0' : `本筆對不凍結零用金：−${fmtAmount(Math.abs(preview))}`}
       </div>
-      {payableId !== null && payableTitle?.id === payableId && <p className="mt-2 text-xs text-gray-500">存檔後會把應付「{payableTitle.title}」標記為已付</p>}
+      {payableId !== null && payableTitle?.id === payableId && <p className="mt-2 text-xs text-on-surface-variant">存檔後會把應付「{payableTitle.title}」標記為已付</p>}
       <button type="button" disabled={!ready || busy || !!payErr} onClick={submit}
-        className="w-full mt-2 py-3 rounded border border-[#00FF41] text-[#00FF41] text-base disabled:opacity-40">
+        className="btn-primary w-full mt-2">
         {busy ? '寫入中...' : '記下'}
       </button>
 

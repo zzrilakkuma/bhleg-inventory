@@ -40,17 +40,20 @@ export default function StatsPage() {
   const salon = useMemo(() => salonByPeriod(rows), [rows]);
   const today = todayISO();
 
-  if (err) return <div role="alert" className="text-[#FF0055] text-sm">載入失敗：{err}</div>;
-  if (!all) return <div className="text-gray-500 text-sm">載入中...</div>;
+  if (err) return <div role="alert" className="error-banner">！載入失敗：{err}</div>;
+  if (!all) return <div className="text-on-surface-variant text-sm">載入中...</div>;
 
   return (
     <div className="max-w-2xl space-y-4">
-      <h1 className="text-xl font-bold">統計</h1>
+      <div className="mb-6">
+        <p className="caps">Stats</p>
+        <h1 className="page-title">統計</h1>
+      </div>
       <div className="flex flex-wrap gap-2">
         {rangeOptions.map((r) => <Chip key={r} on={range === r} onClick={() => setRange(r)}>{r}</Chip>)}
       </div>
 
-      <Link href="/fund-v2/monthly" className="block text-sm text-[#00FF41]">每月奉納一覽 →</Link>
+      <Link href="/fund-v2/monthly" className="inline-flex items-center min-h-10 text-sm text-on-surface underline underline-offset-4">每月奉納一覽 →</Link>
 
       <Card>
         <SectionLabel>小結 vs 零用金</SectionLabel>
@@ -75,15 +78,15 @@ export default function StatsPage() {
 
       <Card>
         <SectionLabel>未償借款</SectionLabel>
-        {loans.length === 0 ? <div className="text-sm text-gray-500">無</div> : (
-          <ul className="space-y-1">{loans.map((l) => (
-            <li key={l.loan_id} className="flex justify-between text-sm"><span className="text-gray-300">{l.lender_name}</span><Amount value={l.remaining} size="sm" /></li>
+        {loans.length === 0 ? <div className="text-sm text-on-surface-variant">無</div> : (
+          <ul>{loans.map((l) => (
+            <li key={l.loan_id} className="flex justify-between text-sm py-1.5 border-b border-outline-variant last:border-b-0"><span className="text-on-surface">{l.lender_name}</span><Amount value={l.remaining} size="sm" /></li>
           ))}</ul>
         )}
         <SectionLabel>待還代墊</SectionLabel>
-        {advances.length === 0 ? <div className="text-sm text-gray-500">無</div> : (
-          <ul className="space-y-1">{advances.map((a, i) => (
-            <li key={i} className="flex justify-between text-sm"><span className="text-gray-300">{a.advancer_name ?? '未指定'}</span><Amount value={a.amount} size="sm" /></li>
+        {advances.length === 0 ? <div className="text-sm text-on-surface-variant">無</div> : (
+          <ul>{advances.map((a, i) => (
+            <li key={i} className="flex justify-between text-sm py-1.5 border-b border-outline-variant last:border-b-0"><span className="text-on-surface">{a.advancer_name ?? '未指定'}</span><Amount value={a.amount} size="sm" /></li>
           ))}</ul>
         )}
       </Card>
@@ -91,14 +94,14 @@ export default function StatsPage() {
       <Card>
         <div className="flex items-center justify-between">
           <SectionLabel>應付未付</SectionLabel>
-          <Link href="/fund-v2/payables" className="text-xs text-[#00FF41] mt-4">管理 →</Link>
+          <Link href="/fund-v2/payables" className="text-xs text-on-surface underline underline-offset-4 mt-4">管理 →</Link>
         </div>
-        {payables.length === 0 ? <div className="text-sm text-gray-500">無</div> : (
-          <ul className="space-y-1">{payables.map((p) => {
+        {payables.length === 0 ? <div className="text-sm text-on-surface-variant">無</div> : (
+          <ul>{payables.map((p) => {
             const late = !!p.due_on && p.due_on < today;
             return (
-              <li key={p.id} className="flex justify-between gap-2 text-sm">
-                <span className={late ? 'text-[#FF0055]' : 'text-gray-300'}>{p.title}{p.due_on ? `（${p.due_on}${late ? ' 逾期' : ''}）` : ''}</span>
+              <li key={p.id} className="flex justify-between gap-2 text-sm py-1.5 border-b border-outline-variant last:border-b-0">
+                <span className={late ? 'text-on-surface font-semibold' : 'text-on-surface'}>{p.title}{p.due_on ? `（${p.due_on}${late ? ' 逾期' : ''}）` : ''}</span>
                 <Amount value={p.amount} size="sm" />
               </li>
             );

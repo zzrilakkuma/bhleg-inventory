@@ -25,8 +25,8 @@ export default function EmergencyBanner() {
 
   if (!open) return null;
   return (
-    <div role="status" className="mx-4 mt-4 border border-[#FF0055] bg-[#FF0055]/10 text-[#FF0055] text-sm rounded px-3 py-2">
-      {bannerText(open)}
+    <div role="status" className="mx-auto mt-4 w-[calc(100%-2.5rem)] max-w-[480px] md:max-w-3xl error-banner">
+      ！{bannerText(open)}
     </div>
   );
 }

@@ -100,42 +100,45 @@ export default function SettlePage() {
 
   return (
     <div>
-      <h1 className="text-xl font-bold mb-4">算</h1>
-      {err && <p role="alert" className="text-[#FF0055] text-sm mb-3">{err}</p>}
-      {!data && !err && <p className="text-gray-500 text-sm">載入中...</p>}
+      <div className="mb-6">
+        <p className="caps">Settle</p>
+        <h1 className="page-title">算</h1>
+      </div>
+      {err && <p role="alert" className="error-banner mb-3">！{err}</p>}
+      {!data && !err && <p className="text-on-surface-variant text-sm">載入中...</p>}
       {data && view && (
         <>
           <TodoCard items={view.items} isAccountant={isAccountant} copyText={view.copyText}
             refs={data.refs} unclaimed={data.unclaimed} onChanged={() => setReload((n) => n + 1)} />
           {isAccountant && (
             <Link href={`/fund-v2/settle/run?month=${startMonth}`}
-              className="block w-full text-center rounded border border-[#00FF41] text-[#00FF41] bg-[rgba(0,255,65,0.1)] py-3 font-semibold">
+              className="btn-primary w-full">
               開始 {monthLabel(startMonth).replace('月', '')} 月結算
             </Link>
           )}
           {isAccountant && latest && (
             <Link href={`/fund-v2/settle/run?month=${latest.month}`}
-              className="block w-full text-center rounded border border-[#333333] text-gray-300 py-2 mt-2 text-sm hover:border-[#00FF41]">
+              className="btn-secondary w-full mt-2 text-sm">
               再結一次 {Number(latest.month.slice(5, 7))} 月
             </Link>
           )}
           {latest && (
-            <p className="text-xs text-gray-500 mt-2 mb-4 text-center">
+            <p className="num text-xs text-on-surface-variant mt-2 mb-4 text-center">
               上次結算 {latest.settled_on.replace(/-0?/g, '/')}
             </p>
           )}
           <Link href="/fund-v2/stats" className="block">
             <Card className="mt-2">
               <Sparkline values={spark} />
-              <div className="text-xs text-gray-500 mt-2">近 10 期小結</div>
+              <div className="text-xs text-on-surface-variant mt-2">近 10 期小結</div>
             </Card>
           </Link>
-          <div className="flex justify-center gap-4 mt-6 text-sm text-gray-400">
-            <Link href="/fund-v2/settings" className="py-2 px-2 hover:text-white">設定</Link>
-            <span className="py-2 text-gray-600">｜</span>
-            <Link href="/fund-v2/settings#members" className="py-2 px-2 hover:text-white">成員</Link>
-            <span className="py-2 text-gray-600">｜</span>
-            <Link href="/fund/manage" className="py-2 px-2 hover:text-white">科目</Link>
+          <div className="flex justify-center gap-4 mt-6 text-sm text-on-surface-variant">
+            <Link href="/fund-v2/settings" className="py-2 px-2 underline underline-offset-4 hover:text-on-surface">設定</Link>
+            <span aria-hidden="true" className="py-2 text-outline">｜</span>
+            <Link href="/fund-v2/settings#members" className="py-2 px-2 underline underline-offset-4 hover:text-on-surface">成員</Link>
+            <span aria-hidden="true" className="py-2 text-outline">｜</span>
+            <Link href="/fund/manage" className="py-2 px-2 underline underline-offset-4 hover:text-on-surface">科目</Link>
           </div>
         </>
       )}

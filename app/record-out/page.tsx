@@ -132,13 +132,13 @@ function RecordOutForm() {
 
     // 庫存即將歸零的警告
     if (newStock === 0) {
-      toast(`⚠️ 警告：此操作將使「${selectedItem.name}」庫存歸零`, {
+      toast(`注意：此操作將使「${selectedItem.name}」庫存歸零`, {
         duration: 4000,
         style: {
-          background: '#0a0a0a',
-          color: '#FFFF00',
-          border: '1px solid #FFFF00',
-          boxShadow: '0 0 10px rgba(255, 255, 0, 0.3)',
+          background: 'var(--md-sys-color-surface-container)',
+          color: 'var(--md-sys-color-on-surface)',
+          border: '1px solid var(--md-sys-color-on-surface)',
+          borderRadius: 0,
         },
       });
     }
@@ -186,50 +186,43 @@ function RecordOutForm() {
   if (loading) {
     return (
       <div className="flex min-h-screen items-center justify-center">
-        <div className="text-[#00FF41] font-mono">載入中...</div>
+        <div className="text-on-surface-variant">載入中...</div>
       </div>
     );
   }
 
   return (
-    <div className="flex min-h-screen flex-col px-6 py-8">
+    <div className="mx-auto flex min-h-screen w-full max-w-[480px] flex-col px-5 py-8 md:px-6">
       {/* Header */}
       <header className="mb-8">
         <Link
           href="/"
-          className="inline-block text-sm text-gray-500 hover:text-[#00FF41] transition-colors font-mono mb-4"
+          className="mb-6 inline-block text-sm text-on-surface-variant transition-colors hover:text-on-surface"
         >
           ← 返回首頁
         </Link>
-        <h1 className="text-2xl font-bold text-[#00FF41]" style={{
-          textShadow: '0 0 10px rgba(0, 255, 65, 0.3)'
-        }}>
-          記錄出庫
-        </h1>
-        <p className="text-sm text-gray-500 font-mono mt-1">// RECORD_OUT</p>
+        <p className="caps">Outbound</p>
+        <h1 className="page-title">記錄出庫</h1>
       </header>
 
-      <main className="w-full max-w-md mx-auto space-y-6">
+      <main className="w-full space-y-6">
         {/* 搜尋物品 */}
         <div>
-          <label className="block text-sm text-gray-400 mb-2 font-mono">搜尋物品：</label>
+          <label className="mb-2 block text-sm text-on-surface-variant">搜尋物品：</label>
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="輸入物品名稱..."
-            className="w-full px-4 py-3 bg-[#0a0a0a] border border-[#333333] rounded text-white placeholder-gray-600 focus:outline-none focus:border-[#00FF41] transition-colors font-mono"
-            style={{
-              caretColor: '#00FF41'
-            }}
+            className="field"
           />
         </div>
 
         {/* 搜尋結果 */}
         {searchQuery && (
           <div className="space-y-2">
-            <p className="text-xs text-gray-500 font-mono">搜尋結果：</p>
-            <div className="space-y-2 max-h-64 overflow-y-auto">
+            <p className="text-xs text-on-surface-variant">搜尋結果：</p>
+            <div className="max-h-64 overflow-y-auto border-t border-outline">
               {filteredItems.length > 0 ? (
                 filteredItems.map((item) => (
                   <button
@@ -238,25 +231,22 @@ function RecordOutForm() {
                       setSelectedItem(item);
                       setSearchQuery('');
                     }}
-                    className="w-full p-4 bg-[#0a0a0a] border border-[#333333] rounded hover:border-[#00FF41] transition-colors text-left"
+                    className="w-full border-b border-outline px-1 py-3 text-left transition-colors hover:bg-on-surface/8 active:bg-surface-container"
                   >
-                    <div className="flex justify-between items-start">
-                      <div>
-                        <p className="text-white font-medium">{item.name}</p>
-                        <p className="text-xs text-gray-500 mt-1">
-                          目前庫存：{item.stock} {item.unit}
-                        </p>
-                      </div>
-                      <span className="text-xs text-[#00FF41] font-mono">✓</span>
+                    <div className="flex items-center justify-between gap-3">
+                      <p className="font-medium text-on-surface">{item.name}</p>
+                      <p className="num shrink-0 text-xs text-on-surface-variant">
+                        目前庫存：{item.stock} {item.unit}
+                      </p>
                     </div>
                   </button>
                 ))
               ) : (
-                <div className="w-full p-4 bg-[#0a0a0a] border border-[#333333] rounded text-center">
-                  <p className="text-gray-400">找不到「{searchQuery}」</p>
+                <div className="w-full border-b border-outline py-4 text-center">
+                  <p className="text-on-surface-variant">找不到「{searchQuery}」</p>
                   <Link
                     href={`/items/new?name=${encodeURIComponent(searchQuery)}&returnTo=/record-out`}
-                    className="text-sm text-[#00FF41] hover:underline mt-2 inline-block"
+                    className="mt-2 inline-block text-sm text-on-surface underline"
                   >
                     + 新增此物品
                   </Link>
@@ -268,49 +258,49 @@ function RecordOutForm() {
 
         {/* 最近出庫記錄 */}
         {!searchQuery && !selectedItem && recentRecords.length > 0 && (
-          <div className="border border-[#333333] rounded bg-[#0a0a0a]">
+          <div className="border border-outline">
             <button
               onClick={() => setShowRecentRecords(!showRecentRecords)}
-              className="w-full p-4 flex items-center justify-between hover:bg-[rgba(255,255,255,0.02)] transition-colors"
+              className="flex min-h-12 w-full items-center justify-between px-4 transition-colors hover:bg-on-surface/8"
             >
               <div className="flex items-center gap-3">
-                <span className="text-sm text-gray-400 font-mono">最近出庫</span>
-                <span className="text-xs text-gray-600 font-mono">({recentRecords.length})</span>
+                <span className="text-sm text-on-surface">最近出庫</span>
+                <span className="num text-xs text-on-surface-variant">({recentRecords.length})</span>
               </div>
-              <span className="text-gray-500 font-mono text-sm">
+              <span className="text-sm text-on-surface-variant">
                 {showRecentRecords ? '▲' : '▼'}
               </span>
             </button>
 
             {showRecentRecords && (
-              <div className="px-4 pb-4 space-y-2">
+              <div className="border-t border-outline px-4">
                 {recentRecords.map((record: any) => (
                   <Link
                     key={record.id}
                     href={`/inventory/${record.item_id}`}
-                    className="block p-3 border border-[#333333] rounded hover:border-[#555555] transition-colors"
+                    className="block border-b border-outline-variant py-3 transition-colors last:border-b-0 active:bg-surface-container"
                   >
-                    <div className="flex items-start justify-between mb-2">
-                      <p className="text-white font-medium flex-1">{record.items?.name}</p>
-                      <span className="text-xs text-gray-500 font-mono ml-2">
+                    <div className="mb-1 flex items-start justify-between">
+                      <p className="flex-1 font-medium text-on-surface">{record.items?.name}</p>
+                      <span className="num ml-2 text-xs text-on-surface-variant">
                         {getRelativeTime(record.created_at)}
                       </span>
                     </div>
-                    <div className="flex items-baseline gap-2 mb-1">
-                      <span className="text-[#FF0055] font-mono text-sm font-bold">
-                        -{record.quantity} {record.items?.unit}
+                    <div className="mb-1 flex items-baseline gap-2">
+                      <span className="num text-sm text-on-surface-variant">
+                        −{record.quantity} {record.items?.unit}
                       </span>
-                      <span className="text-gray-500 text-xs font-mono">
+                      <span className="num text-xs text-on-surface-variant">
                         → {record.stock_after} {record.items?.unit}
                       </span>
                     </div>
                     {record.reason && (
-                      <p className="text-xs text-gray-500 font-mono line-clamp-1">
-                        // {record.reason}
+                      <p className="line-clamp-1 text-xs text-on-surface-variant">
+                        {record.reason}
                       </p>
                     )}
                     {record.operator?.name && (
-                      <p className="text-xs text-gray-600 font-mono mt-1">
+                      <p className="mt-1 text-xs text-on-surface-variant">
                         {record.operator.name}
                       </p>
                     )}
@@ -323,10 +313,10 @@ function RecordOutForm() {
 
         {/* 已選擇的物品 */}
         {selectedItem && (
-          <div className="p-4 bg-gradient-to-br from-[rgba(0,255,65,0.1)] to-transparent border border-[#00FF41] rounded">
-            <p className="text-xs text-gray-500 mb-2 font-mono">已選擇：</p>
-            <p className="text-white font-medium">{selectedItem.name}</p>
-            <p className="text-xs text-gray-400 mt-1">
+          <div className="border border-on-surface p-4">
+            <p className="mb-2 text-xs text-on-surface-variant">已選擇：</p>
+            <p className="font-brand text-lg font-bold text-on-surface">{selectedItem.name}</p>
+            <p className="num mt-1 text-xs text-on-surface-variant">
               目前庫存：{selectedItem.stock} {selectedItem.unit}
             </p>
           </div>
@@ -336,24 +326,23 @@ function RecordOutForm() {
         {selectedItem && (
           <>
             <div>
-              <label className="block text-sm text-gray-400 mb-3 font-mono">
+              <label className="mb-3 block text-sm text-on-surface-variant">
                 出庫數量：
               </label>
               <div className="space-y-3">
                 <div className="flex items-center gap-3">
-                  {/* 減少按鈕 */}
                   <button
                     onClick={() => {
                       const current = parseFloat(quantity) || 0;
                       const newValue = Math.max(0, current - 0.5);
                       setQuantity(newValue.toString());
                     }}
-                    className="w-16 h-16 bg-[#0a0a0a] border border-[#333333] rounded hover:border-[#00FF41] hover:bg-[rgba(0,255,65,0.1)] transition-all active:scale-95 flex items-center justify-center"
+                    aria-label="減少"
+                    className="flex h-16 w-16 items-center justify-center border border-outline transition-colors hover:bg-on-surface/8 active:bg-surface-container"
                   >
-                    <span className="text-2xl text-white font-bold">−</span>
+                    <span className="text-2xl font-bold text-on-surface">−</span>
                   </button>
 
-                  {/* 數量顯示 */}
                   <div className="flex-1">
                     <input
                       type="number"
@@ -362,52 +351,47 @@ function RecordOutForm() {
                       placeholder="0"
                       min="0"
                       step="0.5"
-                      className="w-full px-4 py-4 bg-[#0a0a0a] border border-[#00FF41] rounded text-white placeholder-gray-600 focus:outline-none focus:border-[#00FF41] focus:shadow-[0_0_10px_rgba(0,255,65,0.3)] transition-all font-mono text-center text-2xl font-bold"
-                      style={{
-                        caretColor: '#00FF41'
-                      }}
+                      className="field num h-16 text-center text-2xl font-bold"
                     />
                   </div>
 
-                  {/* 增加按鈕 */}
                   <button
                     onClick={() => {
                       const current = parseFloat(quantity) || 0;
                       const newValue = current + 0.5;
                       setQuantity(newValue.toString());
                     }}
-                    className="w-16 h-16 bg-[#0a0a0a] border border-[#333333] rounded hover:border-[#00FF41] hover:bg-[rgba(0,255,65,0.1)] transition-all active:scale-95 flex items-center justify-center"
+                    aria-label="增加"
+                    className="flex h-16 w-16 items-center justify-center border border-outline transition-colors hover:bg-on-surface/8 active:bg-surface-container"
                   >
-                    <span className="text-2xl text-[#00FF41] font-bold">+</span>
+                    <span className="text-2xl font-bold text-on-surface">+</span>
                   </button>
                 </div>
-                {/* 單位顯示 */}
                 <div className="text-center">
-                  <span className="text-gray-400 font-mono text-sm">{selectedItem.unit}</span>
+                  <span className="text-sm text-on-surface-variant">{selectedItem.unit}</span>
                 </div>
                 {/* 庫存提示 */}
                 {quantity && (
-                  <div className="text-center">
-                    <p className="text-xs text-gray-500 font-mono">
-                      出庫後庫存：
-                      <span className={`ml-2 ${
-                        selectedItem.stock - Number(quantity) < 0
-                          ? 'text-[#FF0055]'
-                          : selectedItem.stock - Number(quantity) === 0
-                          ? 'text-[#FFFF00]'
-                          : 'text-[#00FF41]'
-                      }`}>
-                        {selectedItem.stock - Number(quantity)} {selectedItem.unit}
-                      </span>
+                  selectedItem.stock - Number(quantity) < 0 ? (
+                    <p className="text-center text-xs text-error">
+                      ！出庫後庫存：<span className="num ml-2">{selectedItem.stock - Number(quantity)} {selectedItem.unit}</span>
                     </p>
-                  </div>
+                  ) : selectedItem.stock - Number(quantity) === 0 ? (
+                    <div className="caution text-center text-xs">
+                      <span className="caution-label">注意</span>出庫後庫存：<span className="num ml-2">{selectedItem.stock - Number(quantity)} {selectedItem.unit}</span>
+                    </div>
+                  ) : (
+                    <p className="text-center text-xs text-on-surface-variant">
+                      出庫後庫存：<span className="num ml-2 text-on-surface">{selectedItem.stock - Number(quantity)} {selectedItem.unit}</span>
+                    </p>
+                  )
                 )}
               </div>
             </div>
 
             {/* 備註 */}
             <div>
-              <label className="block text-sm text-gray-400 mb-2 font-mono">
+              <label className="mb-2 block text-sm text-on-surface-variant">
                 備註（選填）：
               </label>
               <textarea
@@ -415,31 +399,29 @@ function RecordOutForm() {
                 onChange={(e) => setNote(e.target.value)}
                 placeholder="例如：使用目的、領用人等..."
                 rows={3}
-                className="w-full px-4 py-3 bg-[#0a0a0a] border border-[#333333] rounded text-white placeholder-gray-600 focus:outline-none focus:border-[#00FF41] transition-colors font-mono text-sm resize-none"
-                style={{
-                  caretColor: '#00FF41'
-                }}
+                className="field resize-none text-sm"
               />
             </div>
 
             {/* 上傳照片 */}
             <div>
-              <label className="block text-sm text-gray-400 mb-2 font-mono">
+              <label className="mb-2 block text-sm text-on-surface-variant">
                 上傳照片（選填，最多 5 張）：
               </label>
 
               {images.length > 0 && (
-                <div className="grid grid-cols-3 gap-2 mb-3">
+                <div className="mb-3 grid grid-cols-3 gap-2">
                   {images.map((image, index) => (
                     <div key={index} className="relative aspect-square">
                       <img
                         src={image}
                         alt={`預覽 ${index + 1}`}
-                        className="w-full h-full object-cover rounded border border-[#333333]"
+                        className="h-full w-full border border-outline object-cover"
                       />
                       <button
                         onClick={() => removeImage(index)}
-                        className="absolute top-1 right-1 w-6 h-6 bg-[#FF0055] rounded-full flex items-center justify-center text-white text-xs hover:bg-[#FF0077] transition-colors"
+                        aria-label="移除照片"
+                        className="absolute right-1 top-1 flex h-7 w-7 items-center justify-center border border-outline bg-surface-container text-xs text-on-surface transition-colors hover:bg-surface-container-high"
                       >
                         ✕
                       </button>
@@ -449,9 +431,9 @@ function RecordOutForm() {
               )}
 
               {images.length < 5 && (
-                <label className="block w-full p-4 border-2 border-dashed border-[#333333] rounded hover:border-[#00FF41] transition-colors cursor-pointer">
+                <label className="block w-full cursor-pointer border border-dashed border-outline p-4 transition-colors hover:border-on-surface">
                   <div className="text-center">
-                    <span className="text-gray-500 font-mono text-sm">📷 點擊上傳照片</span>
+                    <span className="text-sm text-on-surface-variant">點擊上傳照片</span>
                     <input
                       type="file"
                       accept="image/*"
@@ -468,10 +450,7 @@ function RecordOutForm() {
             <button
               onClick={handleSubmit}
               disabled={submitting}
-              className="w-full py-4 bg-gradient-to-br from-[rgba(0,255,65,0.2)] to-transparent border border-[#00FF41] rounded hover:from-[rgba(0,255,65,0.3)] transition-all duration-200 text-[#00FF41] font-semibold disabled:opacity-50 disabled:cursor-not-allowed"
-              style={{
-                boxShadow: '0 0 10px rgba(0, 255, 65, 0.3)'
-              }}
+              className="btn-primary w-full"
             >
               {submitting ? '處理中...' : '確認送出'}
             </button>
@@ -486,7 +465,7 @@ export default function RecordOutPage() {
   return (
     <Suspense fallback={
       <div className="flex min-h-screen items-center justify-center">
-        <div className="text-[#00FF41] font-mono">載入中...</div>
+        <div className="text-on-surface-variant">載入中...</div>
       </div>
     }>
       <RecordOutForm />

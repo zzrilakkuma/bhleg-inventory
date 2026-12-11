@@ -57,21 +57,24 @@ export default function RecordPage() {
   return (
     <RoleGate accountant>
       <div className="max-w-lg">
-        <div className="flex items-center justify-between mb-4">
-          <h1 className="text-xl font-bold">記</h1>
-          <div className="text-sm text-gray-400">零用金 {snap ? <Amount value={snap.main} size="base" /> : <span className="text-gray-600">…</span>}</div>
+        <div className="flex items-end justify-between gap-3 mb-6">
+          <div>
+            <p className="caps">Record</p>
+            <h1 className="page-title">記</h1>
+          </div>
+          <div className="text-sm text-on-surface-variant">零用金 {snap ? <Amount value={snap.main} size="base" /> : <span className="text-on-surface-variant">…</span>}</div>
         </div>
-        <div className="flex gap-2 mb-4">
+        <div className="flex gap-2 mb-6">
           {modes.map((m) => (
             <button key={m.k} type="button" onClick={() => { if (m.k !== mode) setEditing(null); setMode(m.k); if (m.k === 'chat') setChatSeen(true); }} aria-pressed={mode === m.k}
-              className={`flex-1 py-2 rounded border text-sm ${mode === m.k
-                ? 'border-[#00FF41] text-[#00FF41] bg-[rgba(0,255,65,0.1)]' : 'border-[#333333] text-gray-400'}`}>
+              className={`flex-1 min-h-10 border text-sm transition-colors duration-150 ${mode === m.k
+                ? 'border-primary bg-primary text-on-primary font-semibold' : 'border-outline text-on-surface hover:bg-on-surface/8 active:bg-surface-container'}`}>
               {m.label}
             </button>
           ))}
         </div>
-        {err && <p role="alert" className="text-[#FF0055] text-sm mb-3">{err}</p>}
-        {!refs && !err && <p className="text-gray-500 text-sm">載入中...</p>}
+        {err && <p role="alert" className="error-banner mb-3">！{err}</p>}
+        {!refs && !err && <p className="text-on-surface-variant text-sm">載入中...</p>}
         {refs && mode === 'expense' && <Suspense fallback={null}><ExpenseForm key={formKey} {...formProps('expense')} refs={refs} lastSettledOn={lastSettledOn}
           draft={editing?.kind === 'expense' ? editing : undefined} /></Suspense>}
         {refs && mode === 'income' && <IncomeForm key={formKey} {...formProps('income')} refs={refs} lastSettledOn={lastSettledOn}

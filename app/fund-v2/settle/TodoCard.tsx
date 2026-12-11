@@ -46,18 +46,18 @@ export default function TodoCard({ items, isAccountant, copyText, refs, unclaime
   };
   return (
     <Card className="mb-4">
-      <div className="text-xs text-gray-500 mb-2">要做的事</div>
-      <ul className="divide-y divide-[#222222]">
+      <div className="caps mb-2">要做的事</div>
+      <ul className="divide-y divide-outline">
         {items.map((it, i) => {
           if (it.kind === 'payable') {
             return (
               <li key={`p${it.payable.id}`}>
                 <Link href="/fund-v2/payables" className="flex items-center justify-between py-2 gap-3">
-                  <span className={`text-sm ${it.overdue ? 'text-[#FF0055]' : 'text-white'}`}>
+                  <span className={`text-sm text-on-surface ${it.overdue ? 'font-semibold' : ''}`}>
                     {it.payable.title}
-                    {it.payable.due_on && <span className="text-xs text-gray-500 ml-2">{it.payable.due_on.slice(5).replace('-', '/')}{it.overdue ? ' 逾期' : ''}</span>}
+                    {it.payable.due_on && <span className="num text-xs text-on-surface-variant ml-2">{it.payable.due_on.slice(5).replace('-', '/')}{it.overdue ? ' 逾期' : ''}</span>}
                   </span>
-                  <span className={it.overdue ? 'text-[#FF0055]' : ''}>
+                  <span>
                     <Amount value={it.payable.amount} size="sm" kind="neutral" />
                   </span>
                 </Link>
@@ -66,30 +66,30 @@ export default function TodoCard({ items, isAccountant, copyText, refs, unclaime
           }
           if (it.kind === 'unclaimed') {
             return (
-              <li key={`u${i}`} className="py-2 text-sm text-white">
-                <div>待請款代墊 {it.count} 筆 ｜ <span className="font-mono tabular-nums">{fmtAmount(Math.abs(it.sum))}</span></div>
+              <li key={`u${i}`} className="py-2 text-sm text-on-surface">
+                <div>待請款代墊 {it.count} 筆 ｜ <span className="num">{fmtAmount(Math.abs(it.sum))}</span></div>
                 <ul className="mt-2 space-y-2">
                   {unclaimed.map((e) => {
                     const who = refs.advancers.find((a) => a.id === e.advancer_id)?.name;
                     const st = claimStorageOf(e, refs);
                     const asking = confirmWaive === e.transaction_id;
                     return (
-                      <li key={e.transaction_id} className="rounded border border-[#222222] px-3 py-2">
+                      <li key={e.transaction_id} className="border border-outline px-3 py-2">
                         <div className="flex justify-between gap-3">
                           <span className="min-w-0 truncate">{e.vendor ?? e.title.split('\n')[0]}</span>
-                          <span className="font-mono tabular-nums">{fmtAmount(Math.abs(e.amount))}</span>
+                          <span className="num">{fmtAmount(Math.abs(e.amount))}</span>
                         </div>
-                        <div className="text-xs text-gray-500 mt-1">
+                        <div className="text-xs text-on-surface-variant mt-1">
                           {e.occurred_on.slice(5).replace('-', '/')}{who ? ` ・${who}墊` : ''}{st ? ` ・請款從「${st.name}」付` : ''}
                         </div>
                         {isAccountant && (
                           <div className="flex gap-2 mt-2">
                             <button type="button" disabled={busy != null} onClick={() => claim(e)}
-                              className="flex-1 py-2 rounded border border-[#00FF41] text-[#00FF41] text-sm disabled:opacity-40">
+                              className="btn-primary flex-1 min-h-10 text-sm">
                               {busy === e.transaction_id && !asking ? '請款中...' : '請款'}
                             </button>
                             <button type="button" disabled={busy != null} onClick={() => waive(e)}
-                              className={`flex-1 py-2 rounded border text-sm disabled:opacity-40 ${asking ? 'border-[#FF0055] text-[#FF0055]' : 'border-[#333333] text-gray-300'}`}>
+                              className={`flex-1 text-sm ${asking ? 'btn-danger' : 'btn-secondary'}`}>
                               {asking ? '確定放棄？再按一次' : '放棄'}
                             </button>
                           </div>
@@ -105,16 +105,16 @@ export default function TodoCard({ items, isAccountant, copyText, refs, unclaime
             return (
               <li key={`g${i}`}>
                 {isAccountant
-                  ? <Link href="/fund-v2/record" className="block py-2 text-sm text-white">上個月尚未彙整：{it.names.join('、')}</Link>
-                  : <span className="block py-2 text-sm text-white">上個月尚未彙整：{it.names.join('、')}</span>}
+                  ? <Link href="/fund-v2/record" className="block py-2 text-sm text-on-surface">上個月尚未彙整：{it.names.join('、')}</Link>
+                  : <span className="block py-2 text-sm text-on-surface">上個月尚未彙整：{it.names.join('、')}</span>}
               </li>
             );
           }
           return (
-            <li key={`n${i}`} className="flex items-center justify-between py-2 text-sm text-white">
+            <li key={`n${i}`} className="flex items-center justify-between py-2 text-sm text-on-surface">
               <Link href="/fund-v2/monthly" className="flex-1 py-1">未繳 {it.count} 人</Link>
               {isAccountant && (
-                <button type="button" onClick={copy} className="px-3 py-2 rounded border border-[#333333] text-xs text-gray-300 hover:border-[#00FF41]">
+                <button type="button" onClick={copy} className="btn-secondary text-xs">
                   複製名單
                 </button>
               )}

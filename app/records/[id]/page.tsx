@@ -6,6 +6,7 @@ import { useParams, useRouter } from 'next/navigation';
 import { recordsApi } from '@/lib/supabase-client';
 import { motion, AnimatePresence } from 'framer-motion';
 import toast from 'react-hot-toast';
+import { DURATION, EASE_IN, EASE_OUT } from '@/lib/motion';
 
 export default function RecordDetailPage() {
   const params = useParams();
@@ -58,16 +59,16 @@ export default function RecordDetailPage() {
   if (loading) {
     return (
       <div className="flex min-h-screen items-center justify-center">
-        <div className="text-[#00FF41] font-mono">載入中...</div>
+        <div className="text-on-surface-variant">載入中...</div>
       </div>
     );
   }
 
   if (error || !record) {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center px-6">
-        <div className="text-[#FF0055] font-mono mb-4">{error || '找不到此記錄'}</div>
-        <button onClick={() => router.back()} className="text-sm text-gray-500 hover:text-[#00FF41] transition-colors font-mono">← 返回上一頁</button>
+      <div className="flex min-h-screen flex-col items-center justify-center px-5">
+        <div className="mb-4 text-center text-error">！{error || '找不到此記錄'}</div>
+        <button onClick={() => router.back()} className="text-sm text-on-surface-variant transition-colors hover:text-on-surface">← 返回上一頁</button>
       </div>
     );
   }
@@ -78,56 +79,53 @@ export default function RecordDetailPage() {
     : record.stock_after + record.quantity;
 
   return (
-    <div className="flex min-h-screen flex-col px-6 py-8">
+    <div className="mx-auto flex min-h-screen w-full max-w-[480px] flex-col px-5 py-8 md:px-6">
       {/* Lightbox */}
       <AnimatePresence>
         {selectedImage && (
           <motion.div
             initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
+            animate={{ opacity: 1, transition: { duration: DURATION.slow, ease: EASE_OUT } }}
+            exit={{ opacity: 0, transition: { duration: DURATION.fast, ease: EASE_IN } }}
             onClick={() => setSelectedImage(null)}
-            className="fixed inset-0 z-50 bg-black/90 flex items-center justify-center p-4 cursor-zoom-out"
+            className="fixed inset-0 z-50 flex cursor-zoom-out items-center justify-center bg-scrim p-4"
           >
-            <motion.img
-              initial={{ scale: 0.9, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              exit={{ scale: 0.9, opacity: 0 }}
+            <img
               src={selectedImage}
-              className="max-w-full max-h-full rounded shadow-2xl border border-[#333]"
+              className="max-h-full max-w-full border border-on-surface"
               alt="Full size view"
             />
-            <button className="absolute top-6 right-6 text-white/50 hover:text-white text-2xl font-mono">[X]</button>
+            <button className="absolute right-6 top-6 min-h-10 px-2 text-sm text-on-surface">關閉</button>
           </motion.div>
         )}
       </AnimatePresence>
 
       {/* Header */}
       <header className="mb-8">
-        <button onClick={() => router.back()} className="inline-block text-sm text-gray-500 hover:text-[#00FF41] transition-colors font-mono mb-4">← 返回上一頁</button>
-        <h1 className="text-2xl font-bold text-[#00FF41]" style={{ textShadow: '0 0 10px rgba(0, 255, 65, 0.3)' }}>記錄詳情</h1>
-        <p className="text-sm text-gray-500 font-mono mt-1">// RECORD_DETAIL</p>
+        <button onClick={() => router.back()} className="mb-6 inline-block text-sm text-on-surface-variant transition-colors hover:text-on-surface">← 返回上一頁</button>
+        <p className="caps">Record</p>
+        <h1 className="page-title">記錄詳情</h1>
       </header>
 
-      <main className="w-full max-w-2xl mx-auto space-y-6">
+      <main className="w-full space-y-6">
         {/* 交易資訊 */}
-        <div className="p-6 bg-[#0a0a0a] border border-[#00FF41] rounded" style={{ boxShadow: '0 0 10px rgba(0, 255, 65, 0.2)' }}>
+        <div className="border border-outline p-5">
           <div className="space-y-3">
             <div>
-              <p className="text-xs text-gray-500 font-mono mb-1">數量：</p>
-              <p className={`text-3xl font-bold font-mono ${record.type === 'in' ? 'text-[#00FF41]' : 'text-[#FF0055]'}`}>
-                {record.type === 'in' ? '+' : '-'}{record.quantity} {item?.unit || ''}
+              <p className="mb-1 text-xs text-on-surface-variant">數量：</p>
+              <p className={`num text-3xl ${record.type === 'in' ? 'font-bold text-on-surface' : 'text-on-surface-variant'}`}>
+                {record.type === 'in' ? '+' : '−'}{record.quantity} {item?.unit || ''}
               </p>
             </div>
             <div>
-              <p className="text-xs text-gray-500 font-mono mb-1">時間：</p>
-              <p className="text-white font-mono">{formatDate(record.created_at)}</p>
-              <p className="text-xs text-gray-500 font-mono mt-1">{getRelativeTime(record.created_at)}</p>
+              <p className="mb-1 text-xs text-on-surface-variant">時間：</p>
+              <p className="num text-on-surface">{formatDate(record.created_at)}</p>
+              <p className="num mt-1 text-xs text-on-surface-variant">{getRelativeTime(record.created_at)}</p>
             </div>
             {record.operator?.name && (
               <div>
-                <p className="text-xs text-gray-500 font-mono mb-1">操作人：</p>
-                <p className="text-[#00FF41] font-mono">{record.operator.name}</p>
+                <p className="mb-1 text-xs text-on-surface-variant">操作人：</p>
+                <p className="text-on-surface">{record.operator.name}</p>
               </div>
             )}
           </div>
@@ -135,35 +133,32 @@ export default function RecordDetailPage() {
 
         {/* 庫存變化 */}
         {item && (
-          <div className="p-4 bg-[#0a0a0a] border border-[#333333] rounded">
-            <p className="text-xs text-gray-500 font-mono mb-3">庫存變化：</p>
-            <div className="flex items-center gap-3 font-mono text-lg text-sm">
-              <span className="text-gray-400">{previousStock} {item.unit}</span>
-              <span className="text-gray-600">→</span>
-              <span className={record.type === 'in' ? 'text-[#00FF41]' : 'text-[#FF0055]'}>
-                {record.type === 'in' ? '+' : '-'}{record.quantity}
+          <div className="border-b border-outline pb-4">
+            <p className="mb-3 text-xs text-on-surface-variant">庫存變化：</p>
+            <div className="num flex items-center gap-3 text-base">
+              <span className="text-on-surface-variant">{previousStock} {item.unit}</span>
+              <span className="text-on-surface-variant">→</span>
+              <span className={record.type === 'in' ? 'font-bold text-on-surface' : 'text-on-surface-variant'}>
+                {record.type === 'in' ? '+' : '−'}{record.quantity}
               </span>
-              <span className="text-gray-600">→</span>
-              <span className="text-white font-bold">{record.stock_after} {item.unit}</span>
+              <span className="text-on-surface-variant">→</span>
+              <span className="font-bold text-on-surface">{record.stock_after} {item.unit}</span>
             </div>
           </div>
         )}
 
         {/* 照片展示 */}
         {record.image_urls && record.image_urls.length > 0 && (
-          <div className="p-4 bg-[#0a0a0a] border border-[#333333] rounded">
-            <p className="text-xs text-gray-500 font-mono mb-3">照片：</p>
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+          <div className="border-b border-outline pb-4">
+            <p className="mb-3 text-xs text-on-surface-variant">照片：</p>
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
               {record.image_urls.map((url: string, index: number) => (
-                <button 
-                  key={index} 
+                <button
+                  key={index}
                   onClick={() => setSelectedImage(url)}
-                  className="relative aspect-square rounded overflow-hidden border border-[#333] hover:border-[#00FF41] transition-all group"
+                  className="relative aspect-square overflow-hidden border border-outline transition-colors hover:border-on-surface"
                 >
-                  <img src={url} alt={`Record image ${index + 1}`} className="w-full h-full object-cover grayscale-[0.5] group-hover:grayscale-0 transition-all" />
-                  <div className="absolute inset-0 bg-[#00FF41]/0 group-hover:bg-[#00FF41]/10 flex items-center justify-center">
-                    <span className="text-[10px] text-[#00FF41] opacity-0 group-hover:opacity-100 font-mono">ENLARGE</span>
-                  </div>
+                  <img src={url} alt={`Record image ${index + 1}`} className="h-full w-full object-cover" />
                 </button>
               ))}
             </div>
@@ -172,25 +167,25 @@ export default function RecordDetailPage() {
 
         {/* 關聯物品 */}
         {item && (
-          <div className="p-4 bg-[#0a0a0a] border border-[#333333] rounded">
-            <p className="text-xs text-gray-500 font-mono mb-3">關聯物品：</p>
+          <div className="border-b border-outline pb-4">
+            <p className="mb-3 text-xs text-on-surface-variant">關聯物品：</p>
             <div className="mb-4">
-              <h3 className="text-xl font-bold text-white mb-2">{item.name}</h3>
-              <div className="flex items-center gap-3 text-sm text-gray-400 font-mono">
+              <h3 className="mb-2 font-brand text-xl font-bold text-on-surface">{item.name}</h3>
+              <div className="flex items-center gap-2 text-sm text-on-surface-variant">
                 <span>{item.category}</span>
-                <span>|</span>
-                <span>目前庫存：{item.stock} {item.unit}</span>
+                <span>·</span>
+                <span>目前庫存：<span className="num">{item.stock} {item.unit}</span></span>
               </div>
             </div>
-            <Link href={`/inventory/${item.id}`} className="inline-block px-4 py-2 rounded border border-[#00FF41] bg-gradient-to-br from-[rgba(0,255,65,0.1)] to-transparent hover:from-[rgba(0,255,65,0.2)] transition-all text-sm text-[#00FF41] font-mono">查看物品詳情 →</Link>
+            <Link href={`/inventory/${item.id}`} className="btn-secondary text-sm">查看物品詳情 →</Link>
           </div>
         )}
 
         {/* 備註 */}
         {record.reason && (
-          <div className="p-4 bg-[#0a0a0a] border border-[#333333] rounded">
-            <p className="text-xs text-gray-500 font-mono mb-2">備註：</p>
-            <p className="text-white text-sm leading-relaxed">{record.reason}</p>
+          <div>
+            <p className="mb-2 text-xs text-on-surface-variant">備註：</p>
+            <p className="text-sm leading-relaxed text-on-surface">{record.reason}</p>
           </div>
         )}
       </main>
