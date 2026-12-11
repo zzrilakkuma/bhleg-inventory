@@ -203,6 +203,7 @@ export default function LoginPage() {
               className="w-28 h-28 [@media(max-height:640px)]:w-16 [@media(max-height:640px)]:h-16 transition-[width,height] duration-150" />
             <p className="caps mt-5 !tracking-[0.4em] indent-[0.4em]">BHLEG</p>
             <h1 className="font-brand font-bold text-[32px] leading-10 tracking-[0.3em] indent-[0.3em] text-on-surface mt-1">巢穴</h1>
+            <p className="caps mt-2">The Lair · House of Bhleg</p>
           </header>
 
           <form onSubmit={handleSubmit} className="relative overflow-hidden" style={{ minHeight: '200px'}}>
