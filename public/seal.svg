@@ -1,9 +1,0 @@
-<!-- PLACEHOLDER seal for direction-comparison.html (方向 G). Replace this file with the official 巢穴 logo file, keeping the name seal.svg. -->
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="-16 -16 32 32" width="32" height="32">
-  <circle r="15" fill="none" stroke="#e9e3d3" stroke-width="0.8"/>
-  <g fill="none" stroke="#e9e3d3" stroke-width="0.8">
-    <path d="M0,-11 L2.4,0 L0,11 L-2.4,0 Z"/>
-    <path d="M0,-11 L2.4,0 L0,11 L-2.4,0 Z" transform="rotate(60)"/>
-    <path d="M0,-11 L2.4,0 L0,11 L-2.4,0 Z" transform="rotate(120)"/>
-  </g>
-</svg>

@@ -151,7 +151,7 @@ export default function DonateCard({ supabase }: { supabase: SupabaseClient }) {
   return (
     <section aria-labelledby="donate-title" className="plate">
       {/* 角落星印：送出成功時像蓋印一樣壓下 */}
-      <motion.img key={celebrate ? 'seal-press' : 'seal'} src="/seal.svg" alt="" aria-hidden="true" className="plate-seal"
+      <motion.img key={celebrate ? 'seal-press' : 'seal'} src="/seal.png" alt="" aria-hidden="true" className="plate-seal"
         initial={celebrate && !reduce ? { scale: 1.6, rotate: -14, opacity: 0 } : false}
         animate={{ scale: 1, rotate: 0, opacity: 1 }}
         transition={{ type: 'spring', stiffness: 520, damping: 22, mass: 0.7 }} />
