@@ -52,7 +52,9 @@ export async function handle(req: Request, deps: HandlerDeps): Promise<Response>
     const result = await runTurn(deps.anthropic, { supabase: deps.supabase, refs, today }, input);
     return json(result);
   } catch (e) {
-    console.error('fund-assistant failed:', e instanceof Error ? `${e.name} ${(e as { status?: number }).status ?? ''}` : 'unknown');
+    // Anthropic 的錯誤訊息與 request id 不含金鑰或帳本內容，印出來才查得到 400 的真正原因
+    const detail = e instanceof Anthropic.APIError ? ` ${e.requestID ?? ''} ${e.message.slice(0, 300)}` : '';
+    console.error('fund-assistant failed:', e instanceof Error ? `${e.name} ${(e as { status?: number }).status ?? ''}${detail}` : 'unknown');
     // 400：送出的對話本身有問題（例如歷史訊息格式壞掉），重試無用，請使用者開新對話
     if (e instanceof Anthropic.APIError && e.status === 400) return json({ error: '對話內容有問題，請開新對話' }, 502);
     return json({ error: 'AI 暫時無法回應，請稍後再試' }, 502);
