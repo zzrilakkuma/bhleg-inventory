@@ -85,6 +85,6 @@ export const config = {
      * - api/fund-assistant (route 自己回 JSON 401，不要被導向 /login)
      * Feel free to modify this pattern to include more paths.
      */
-    '/((?!_next/static|_next/image|favicon.ico|supabase/functions|api/ping|api/fund-assistant|api/fund/donate).*)',
+    '/((?!_next/static|_next/image|favicon.ico|supabase/functions|api/ping|api/fund-assistant|api/fund/donate|.*\.(?:png|svg|jpg|webp)$).*)',
   ],
 };
