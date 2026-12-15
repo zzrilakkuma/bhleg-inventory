@@ -1,4 +1,4 @@
-// 隱私權政策：Google、Facebook 登入的同意畫面要連到這頁，不用登入就能看。
+// 隱私權政策：Google 登入的同意畫面要連到這頁，不用登入就能看。
 export const metadata = { title: '隱私權政策 · 巢穴' };
 
 export default function PrivacyPage() {
@@ -19,7 +19,7 @@ export default function PrivacyPage() {
         <section>
           <h2 className="text-on-surface font-bold">我們收集哪些資料</h2>
           <ul className="list-disc pl-5">
-            <li>用 Google 或 Facebook 登入時：你的名字和 Email，用來建立帳號、認得你是哪位成員。</li>
+            <li>用 Google 登入時：你的名字和 Email，用來建立帳號、認得你是哪位成員。</li>
             <li>用名稱＋密碼登入時：你自己填的名稱、Email 和密碼（密碼經雜湊保存，我們看不到原文）。</li>
             <li>你在網站上登記的奉納、收支與上傳的憑證照片。</li>
           </ul>

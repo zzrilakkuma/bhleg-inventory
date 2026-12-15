@@ -15,17 +15,17 @@ const supabase = createBrowserClient(
 );
 
 // 記住上次用哪種方式登入（只存在這支手機／瀏覽器），下次在那個選項旁標「上次使用」。
-type LoginMethod = 'password' | 'facebook' | 'google';
+type LoginMethod = 'password' | 'google';
 const LAST_LOGIN_KEY = 'bhleg:last-login';
 const rememberLogin = (m: LoginMethod) => { try { localStorage.setItem(LAST_LOGIN_KEY, m); } catch {} };
-const oauth = (provider: 'facebook' | 'google') => {
+const oauth = (provider: 'google') => {
   rememberLogin(provider);
   supabase.auth.signInWithOAuth({ provider, options: { redirectTo: `${window.location.origin}/auth/callback` } });
 };
 const readLastLogin = (): LoginMethod | null => {
   try {
     const v = localStorage.getItem(LAST_LOGIN_KEY);
-    return v === 'password' || v === 'facebook' || v === 'google' ? v : null;
+    return v === 'password' || v === 'google' ? v : null;
   } catch { return null; }
 };
 const LastUsed = () => <span className="ml-2 text-[11px] text-on-surface-variant border border-outline-variant px-1.5 py-0.5 align-middle">上次使用</span>;
@@ -307,11 +307,9 @@ export default function LoginPage() {
               <div className="flex items-center gap-3 text-xs text-on-surface-variant">
                 <span className="h-px flex-1 bg-outline-variant" />或<span className="h-px flex-1 bg-outline-variant" />
               </div>
-              {(lastLogin === 'google' ? (['google', 'facebook'] as const) : (['facebook', 'google'] as const)).map((p) => (
-                <button key={p} type="button" className="btn-secondary w-full" onClick={() => oauth(p)}>
-                  用 {p === 'facebook' ? 'Facebook' : 'Google'} 登入{lastLogin === p && <LastUsed />}
-                </button>
-              ))}
+              <button type="button" className="btn-secondary w-full" onClick={() => oauth('google')}>
+                用 Google 登入{lastLogin === 'google' && <LastUsed />}
+              </button>
             </div>
           )}
 

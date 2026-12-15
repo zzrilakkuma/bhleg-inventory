@@ -1,6 +1,6 @@
--- 015: Facebook 登入。登入後自己從成員名單選「我是誰」，綁定 fund_members.user_id。
+-- 015: Google（社群）登入。登入後自己從成員名單選「我是誰」，綁定 fund_members.user_id。
 
--- 1. 新使用者的 profile 名稱：Facebook 帳號的 metadata 有 name／full_name；
+-- 1. 新使用者的 profile 名稱：Google 帳號的 metadata 有 name／full_name；
 --    名稱撞到既有的就加上 id 前 4 碼，不讓註冊失敗。選定成員後會改成成員暱稱。
 create or replace function public.handle_new_user()
 returns trigger language plpgsql security definer set search_path = public as $$
