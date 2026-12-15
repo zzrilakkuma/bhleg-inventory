@@ -1,7 +1,7 @@
 /* eslint-disable @next/next/no-img-element */
 "use client";
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { createBrowserClient } from '@supabase/ssr';
 import { useRouter } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -13,6 +13,22 @@ const supabase = createBrowserClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
   process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
 );
+
+// 記住上次用哪種方式登入（只存在這支手機／瀏覽器），下次在那個選項旁標「上次使用」。
+type LoginMethod = 'password' | 'facebook' | 'google';
+const LAST_LOGIN_KEY = 'bhleg:last-login';
+const rememberLogin = (m: LoginMethod) => { try { localStorage.setItem(LAST_LOGIN_KEY, m); } catch {} };
+const oauth = (provider: 'facebook' | 'google') => {
+  rememberLogin(provider);
+  supabase.auth.signInWithOAuth({ provider, options: { redirectTo: `${window.location.origin}/auth/callback` } });
+};
+const readLastLogin = (): LoginMethod | null => {
+  try {
+    const v = localStorage.getItem(LAST_LOGIN_KEY);
+    return v === 'password' || v === 'facebook' || v === 'google' ? v : null;
+  } catch { return null; }
+};
+const LastUsed = () => <span className="ml-2 text-[11px] text-on-surface-variant border border-outline-variant px-1.5 py-0.5 align-middle">上次使用</span>;
 
 // --- Reusable Safe Word Input Component with Peek ---
 const SafeWordInput = ({ value, onChange, required, autoComplete = "new-password", onKeyDown }: { value: string, onChange: (e: React.ChangeEvent<HTMLInputElement>) => void, required: boolean, autoComplete?: string, onKeyDown?: (e: React.KeyboardEvent<HTMLInputElement>) => void }) => {
@@ -58,6 +74,7 @@ const SafeWordInput = ({ value, onChange, required, autoComplete = "new-password
 export default function LoginPage() {
   const router = useRouter();
   const [isRegistering, setIsRegistering] = useState(false);
+  const lastLogin = useSyncExternalStore(() => () => {}, readLastLogin, () => null);
   const [step, setStep] = useState(0);
   const [direction, setDirection] = useState(1);
   
@@ -185,6 +202,7 @@ export default function LoginPage() {
           toast.error('登入時發生錯誤');
         } else {
           toast.success(`歡迎回來，${name}`);
+          rememberLogin('password');
           window.location.href = '/';
         }
       }
@@ -215,6 +233,9 @@ export default function LoginPage() {
             <p className="caps mt-2">The Lair · House of Bhleg</p>
           </header>
 
+          {!isRegistering && lastLogin === 'password' && (
+            <p className="-mb-4 text-center text-xs text-on-surface-variant">上次用名稱＋密碼登入</p>
+          )}
           <form onSubmit={handleSubmit} className="relative overflow-hidden" style={{ minHeight: '200px'}}>
             <AnimatePresence initial={false} custom={direction}>
                 {step === 0 && (
@@ -280,6 +301,19 @@ export default function LoginPage() {
                 )}
             </AnimatePresence>
           </form>
+
+          {!isRegistering && (
+            <div className="flex flex-col gap-3">
+              <div className="flex items-center gap-3 text-xs text-on-surface-variant">
+                <span className="h-px flex-1 bg-outline-variant" />或<span className="h-px flex-1 bg-outline-variant" />
+              </div>
+              {(lastLogin === 'google' ? (['google', 'facebook'] as const) : (['facebook', 'google'] as const)).map((p) => (
+                <button key={p} type="button" className="btn-secondary w-full" onClick={() => oauth(p)}>
+                  用 {p === 'facebook' ? 'Facebook' : 'Google'} 登入{lastLogin === p && <LastUsed />}
+                </button>
+              ))}
+            </div>
+          )}
 
           <div className="text-center text-sm text-on-surface-variant">
             {isRegistering ? (
