@@ -24,6 +24,17 @@ Deno.serve(async (req) => {
       { auth: { autoRefreshToken: false, persistSession: false } }
     );
 
+    // --- ACTION: WARM ---
+    // 登入頁一載入就呼叫：冷啟動的 worker 第一次連資料庫與驗證服務要多花約 1 秒，
+    // 趁使用者還在打字時先付掉，送出登入時就是熱的。
+    if (action === 'warm') {
+      await Promise.all([
+        supabaseAdmin.from('profiles').select('id').limit(1),
+        supabaseAdmin.auth.admin.getUserById('00000000-0000-0000-0000-000000000000'),
+      ]);
+      return new Response(null, { headers: corsHeaders, status: 204 });
+    }
+
     // --- ACTION: CHECK EMAIL ---
     if (action === 'check-email') {
       if (!email) {
