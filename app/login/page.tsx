@@ -1,7 +1,7 @@
 /* eslint-disable @next/next/no-img-element */
 "use client";
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { createBrowserClient } from '@supabase/ssr';
 import { useRouter } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -65,6 +65,16 @@ export default function LoginPage() {
   const [name, setName] = useState('');
   const [safeWord, setSafeWord] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+
+  // 先把登入用的 edge function 暖起來：冷啟動要多等 1 秒以上，趁使用者打字時付掉。失敗不影響登入。
+  useEffect(() => {
+    supabase.functions
+      .invoke('login-with-name', {
+        body: { action: 'warm' },
+        headers: { 'Authorization': `Bearer ${process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY}` },
+      })
+      .catch(() => {});
+  }, []);
 
   const slideVariants = {
     // 只淡入淡出，不位移（direction 仍保留給 custom，不再影響位置）
