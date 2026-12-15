@@ -281,6 +281,18 @@ export default function LoginPage() {
             </AnimatePresence>
           </form>
 
+          {!isRegistering && (
+            <div className="flex flex-col gap-4">
+              <div className="flex items-center gap-3 text-xs text-on-surface-variant">
+                <span className="h-px flex-1 bg-outline-variant" />或<span className="h-px flex-1 bg-outline-variant" />
+              </div>
+              <button type="button" className="btn-secondary w-full"
+                onClick={() => supabase.auth.signInWithOAuth({ provider: 'facebook', options: { redirectTo: `${window.location.origin}/auth/callback` } })}>
+                用 Facebook 登入
+              </button>
+            </div>
+          )}
+
           <div className="text-center text-sm text-on-surface-variant">
             {isRegistering ? (
               <>
