@@ -1,7 +1,7 @@
 "use client";
 /* eslint-disable @next/next/no-img-element */
 
-// 第一次用 Facebook 登入：從還沒被綁定的成員裡選「我是誰」。已經綁定的直接回首頁。
+// 第一次用 Google 登入：從還沒被綁定的成員裡選「我是誰」。已經綁定的直接回首頁。
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase-client';
@@ -41,7 +41,7 @@ export default function WelcomePage() {
         <header className="flex flex-col items-center text-center">
           <img src="/seal.png" alt="" aria-hidden="true" className="w-16 h-16" />
           <h1 className="font-brand font-bold text-[24px] leading-8 tracking-[0.2em] indent-[0.2em] mt-4">你是哪一位？</h1>
-          <p className="text-sm text-on-surface-variant mt-2">選一次就好，之後用 Facebook 登入會直接認得你。</p>
+          <p className="text-sm text-on-surface-variant mt-2">選一次就好，之後用 Google 登入會直接認得你。</p>
         </header>
 
         {members === null && <p className="text-center text-sm text-on-surface-variant">載入中…</p>}
