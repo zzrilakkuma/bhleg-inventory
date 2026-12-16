@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Noto_Sans_TC, Noto_Serif_TC } from "next/font/google";
 import { Toaster } from "react-hot-toast";
 import "./globals.css";
@@ -21,6 +21,11 @@ const notoSerifTC = Noto_Serif_TC({
 export const metadata: Metadata = {
   title: "巢穴",
   description: "巢穴的物資與公基金",
+  appleWebApp: { capable: true, title: "巢穴", statusBarStyle: "black" },
+};
+
+export const viewport: Viewport = {
+  themeColor: "#0f0e0c",
 };
 
 export default function RootLayout({

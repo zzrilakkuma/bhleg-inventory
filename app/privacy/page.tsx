@@ -8,7 +8,7 @@ export default function PrivacyPage() {
         <header>
           <p className="caps">The Lair · House of Bhleg</p>
           <h1 className="font-brand font-bold text-[24px] leading-8 text-on-surface mt-2">隱私權政策</h1>
-          <p className="mt-1">更新日期：2026 年 12 月 15 日</p>
+          <p className="mt-1">更新日期：2026 年 12 月 16 日</p>
         </header>
 
         <section>
@@ -22,6 +22,7 @@ export default function PrivacyPage() {
             <li>用 Google 登入時：你的名字和 Email，用來建立帳號、認得你是哪位成員。</li>
             <li>用名稱＋密碼登入時：你自己填的名稱、Email 和密碼（密碼經雜湊保存，我們看不到原文）。</li>
             <li>你在網站上登記的奉納、收支與上傳的憑證照片。</li>
+            <li>若你開啟通知：這台裝置的推播位址（由瀏覽器產生），關閉通知或登出時會刪除。通知是經由瀏覽器廠商的推播服務（例如 Apple、Google）送達你的裝置，內容不含姓名與金額。</li>
           </ul>
           <p>我們不會讀取你的好友、貼文或其他社群資料。</p>
         </section>
