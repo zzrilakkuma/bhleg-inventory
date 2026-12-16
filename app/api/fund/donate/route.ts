@@ -149,7 +149,7 @@ export async function POST(req: NextRequest) {
     const send = webPushSender();
     if (!send) { console.warn('[push] VAPID 未設定，略過奉納通知'); return; }
     const ids = await accountantIds(supabase, userId);
-    await sendToUsers(supabase, ids, { title: '巢穴', body: '有一筆新的奉納，點開核對', url: '/fund-v2', tag: 'donation' }, send);
+    await sendToUsers(supabase, ids, { title: '巢穴', body: '有一筆新的奉納，點開核對', url: '/fund-v2', tag: `donation-${tx.id}` }, send);
   });
 
   return NextResponse.json({ ok: true, id: tx.id, title: texts.title, months, yearCount: yearMonths.size });
