@@ -3,24 +3,11 @@
 import { useState, Suspense } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { CATEGORIES, COMMON_UNITS } from '@/lib/inventory';
 import toast from 'react-hot-toast';
 import { itemsApi, recordsApi, uploadImages } from '@/lib/supabase-client';
 
 // 類別定義
-const CATEGORIES = [
-  '廚房',
-  '沙龍（日用品）',
-  '神室（信仰）',
-  '藝廊（展覽）',
-  '中央蘭室（成員）',
-  '倉庫（maker、硬體）',
-];
-
-// 常用單位
-const COMMON_UNITS = [
-  '瓶', '包', '罐', '個',
-  '串', '組', 'kg', 'L',
-];
 
 function NewItemForm() {
   const router = useRouter();
