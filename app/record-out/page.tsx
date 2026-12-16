@@ -5,6 +5,8 @@ import Link from 'next/link';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { itemsApi, recordsApi, uploadImages } from '@/lib/supabase-client';
 import toast from 'react-hot-toast';
+import InventoryChat from '@/app/inventory/chat/InventoryChat';
+import type { Move } from '@/lib/inventory-ai/moves';
 
 function RecordOutForm() {
   const searchParams = useSearchParams();
@@ -13,8 +15,10 @@ function RecordOutForm() {
 
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedItem, setSelectedItem] = useState<any>(null);
-  const [quantity, setQuantity] = useState('');
-  const [note, setNote] = useState('');
+  const [quantity, setQuantity] = useState(searchParams.get('quantity') ?? '');
+  const [note, setNote] = useState(searchParams.get('note') ?? '');
+  const [mode, setMode] = useState<'form' | 'chat'>('form');
+  const [chatSeen, setChatSeen] = useState(false); // 開過對話後保持掛載，切回表單不會清掉對話
   const [images, setImages] = useState<string[]>([]);
   const [allItems, setAllItems] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -38,9 +42,10 @@ function RecordOutForm() {
     }
   }, [itemIdFromUrl, allItems]);
 
-  const loadItems = async () => {
+  // silent：重新載入時不顯示「載入中」，否則整頁換掉、對話會被清掉
+  const loadItems = async (silent = false) => {
     try {
-      setLoading(true);
+      if (!silent) setLoading(true);
       const items = await itemsApi.getAll();
       setAllItems(items);
     } catch (err: any) {
@@ -173,7 +178,7 @@ function RecordOutForm() {
       setImages([]);
 
       // 重新載入物品列表和最近記錄
-      await loadItems();
+      await loadItems(true);
       await loadRecentRecords();
     } catch (err: any) {
       console.error('出庫失敗:', err);
@@ -181,6 +186,23 @@ function RecordOutForm() {
     } finally {
       setSubmitting(false);
     }
+  };
+
+  // 對話卡片的「修改」：同類型直接填進本頁表單；另一類型或新物品換到對應頁面
+  const editFromChat = (m: Move) => {
+    if (m.newItem) {
+      router.push(`/items/new?name=${encodeURIComponent(m.newItem.name)}&returnTo=/record-out`);
+      return;
+    }
+    if (m.type !== 'out') {
+      router.push(`/record-in?itemId=${m.itemId}&quantity=${m.quantity}&note=${encodeURIComponent(m.note ?? '')}`);
+      return;
+    }
+    setSelectedItem(allItems.find((i) => i.id === m.itemId) ?? null);
+    setSearchQuery('');
+    setQuantity(String(m.quantity));
+    setNote(m.note ?? '');
+    setMode('form');
   };
 
   if (loading) {
@@ -205,7 +227,22 @@ function RecordOutForm() {
         <h1 className="page-title">記錄出庫</h1>
       </header>
 
-      <main className="w-full space-y-6">
+      <div className="mb-6 flex gap-2">
+        {([['form', '表單'], ['chat', '對話']] as const).map(([k, label]) => (
+          <button key={k} type="button" aria-pressed={mode === k} onClick={() => { setMode(k); if (k === 'chat') setChatSeen(true); }}
+            className={`min-h-10 flex-1 border text-sm transition-colors duration-150 ${mode === k
+              ? 'border-primary bg-primary font-semibold text-on-primary' : 'border-outline text-on-surface hover:bg-on-surface/8 active:bg-surface-container'}`}>
+            {label}
+          </button>
+        ))}
+      </div>
+      {chatSeen && (
+        <div hidden={mode !== 'chat'}>
+          <InventoryChat entry="out" onWritten={() => { loadItems(true); loadRecentRecords(); }} onEdit={editFromChat} />
+        </div>
+      )}
+
+      <main hidden={mode !== 'form'} className="w-full space-y-6">
         {/* 搜尋物品 */}
         <div>
           <label className="mb-2 block text-sm text-on-surface-variant">搜尋物品：</label>
