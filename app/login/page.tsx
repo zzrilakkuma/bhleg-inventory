@@ -203,7 +203,7 @@ export default function LoginPage() {
         } else {
           toast.success(`歡迎回來，${name}`);
           rememberLogin('password');
-          window.location.href = '/';
+          window.location.href = '/welcome'; // 還沒綁成員的先去選；已綁定的 /welcome 會直接送回首頁
         }
       }
     }

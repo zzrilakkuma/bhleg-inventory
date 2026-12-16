@@ -1,7 +1,7 @@
 "use client";
 /* eslint-disable @next/next/no-img-element */
 
-// 第一次用 Google 登入：從還沒被綁定的成員裡選「我是誰」。已經綁定的直接回首頁。
+// 還沒綁成員的帳號（Google 或密碼登入）：從還沒被綁定的成員裡選「我是誰」。已經綁定的直接回首頁。
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase-client';
@@ -65,6 +65,11 @@ export default function WelcomePage() {
 
         <button type="button" disabled={pick == null || busy} onClick={confirm} className="btn-primary w-full">
           {busy ? '確認中…' : pick == null ? '請選一位' : `我是 ${members?.find((m) => m.id === pick)?.nickname}`}
+        </button>
+
+        <button type="button" onClick={() => router.replace('/')}
+          className="text-sm text-on-surface-variant underline underline-offset-4 hover:text-on-surface py-2">
+          先跳過
         </button>
       </main>
     </div>
