@@ -6,8 +6,8 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 export type FundRole = 'accountant' | 'member';
 
 export const loadRole = async (client: SupabaseClient): Promise<FundRole> => {
-  const { data: u } = await client.auth.getUser();
-  const uid = u?.user?.id;
+  const { data: s } = await client.auth.getSession(); // 瀏覽器本地 session，不打網路；權限仍由 RLS 把關
+  const uid = s?.session?.user?.id;
   if (!uid) return 'member';
   const { data, error } = await client.from('fund_roles').select('role').eq('user_id', uid).maybeSingle();
   if (error) return 'member';

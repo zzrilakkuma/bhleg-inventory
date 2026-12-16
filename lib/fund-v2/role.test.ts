@@ -9,7 +9,7 @@ const makeClient = (uid: string | null, rows: { role: string }[] | null, error: 
     maybeSingle: async () => ({ data: rows && rows[0] ? rows[0] : null, error }),
   };
   return {
-    auth: { getUser: async () => ({ data: { user: uid ? { id: uid } : null }, error: null }) },
+    auth: { getSession: async () => ({ data: { session: uid ? { user: { id: uid } } : null }, error: null }) },
     from: (t: string) => { assert.equal(t, 'fund_roles'); return q; },
   } as any;
 };

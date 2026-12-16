@@ -17,6 +17,6 @@ export const signedInUserId = async (): Promise<string | null> => {
   const client = createServerClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
     cookies: { getAll: () => cookieStore.getAll(), setAll: () => {} },
   });
-  const { data } = await client.auth.getUser();
-  return data.user?.id ?? null;
+  const { data } = await client.auth.getClaims(); // 本地驗 JWT，省一次 Auth 往返
+  return (data?.claims?.sub as string | undefined) ?? null;
 };

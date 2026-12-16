@@ -54,9 +54,9 @@ export async function middleware(request: NextRequest) {
     }
   );
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // getClaims 用 ES256 公鑰在本地驗 JWT（公鑰會快取），不像 getUser 每個請求都打一次 Supabase Auth。
+  const { data: claimsData } = await supabase.auth.getClaims();
+  const user = claimsData?.claims ?? null;
 
   const { pathname } = request.nextUrl;
 

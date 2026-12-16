@@ -39,7 +39,7 @@ export default function Home() {
 
   useEffect(() => {
     const checkUser = async () => {
-      const { data: { user } } = await supabase.auth.getUser();
+      const user = (await supabase.auth.getSession()).data.session?.user ?? null; // 瀏覽器本地的 session，不打網路
       setUser(user);
       setIsAdmin(user?.user_metadata?.is_admin === true);
       setLoading(false);
