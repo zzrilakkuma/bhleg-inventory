@@ -8,6 +8,7 @@ import {
 } from '@/lib/fund-v2/api';
 import { pageWindow } from '@/lib/fund-v2/ledger';
 import { useRole } from '@/lib/fund-v2/role';
+import { readView, writeView } from '@/lib/view-cache';
 import BalanceCard from './ledger/BalanceCard';
 import LedgerList from './ledger/LedgerList';
 
@@ -27,8 +28,11 @@ export default function LedgerPage() {
   // 基礎資料與快照（寫入後重載）
   useEffect(() => {
     let alive = true;
+    // 上次的資料先顯示，背景再抓新的
+    const cached = readView<{ r: Refs; s: typeof snap; p: FundPeriod[] }>('fund:base');
+    if (cached && tick === 0) queueMicrotask(() => { if (alive) { setRefs(cached.r); setSnap(cached.s); setPeriods(cached.p); } });
     Promise.all([getRefs(supabase), getLatestSnapshot(supabase), getPeriods(supabase)])
-      .then(([r, s, p]) => { if (alive) { setRefs(r); setSnap(s); setPeriods(p); } })
+      .then(([r, s, p]) => { if (alive) { setRefs(r); setSnap(s); setPeriods(p); writeView('fund:base', { r, s, p }); } })
       .catch((e) => { if (alive) setErr(String(e?.message ?? e)); });
     return () => { alive = false; };
   }, [tick]);
@@ -42,7 +46,10 @@ export default function LedgerPage() {
   useEffect(() => {
     if (!win || win.toOrd < win.fromOrd) { if (win) setRows([]); return; }
     let alive = true;
-    getLedgerRows(supabase, win).then((r) => { if (alive) setRows(r); })
+    const key = `fund:rows:${win.fromOrd}-${win.toOrd}`;
+    const cachedRows = readView<LedgerRow[]>(key);
+    if (cachedRows) setRows(cachedRows);
+    getLedgerRows(supabase, win).then((r) => { if (alive) { setRows(r); writeView(key, r); } })
       .catch((e) => { if (alive) setErr(String(e?.message ?? e)); });
     return () => { alive = false; };
   }, [win?.fromOrd, win?.toOrd, tick]); // eslint-disable-line react-hooks/exhaustive-deps

@@ -25,7 +25,11 @@ export async function GET(req: NextRequest) {
 
   const all = (members.data ?? []) as (FundMember & { user_id: string | null })[];
   const me = userId ? all.find((m) => m.user_id === userId)?.id ?? null : null;
+  // 我已登記的月份一起回，首頁奉納卡不用再排隊查一次
+  const mine = me ? await supabase.from('fund_donations').select('months').eq('member_id', me) : null;
+  const myMonths = (mine?.data ?? []).flatMap((x) => (x.months as string[]) ?? []);
   return NextResponse.json({
+    myMonths,
     me,
     // eslint-disable-next-line @typescript-eslint/no-unused-vars -- user_id 不外流
     members: all.map(({ user_id: _u, ...m }) => m) as FundMember[],
