@@ -36,7 +36,7 @@ Supabase 與 AI 相關變數放在 `.env.local`（Vercel 也要設）。奉納�
 npx web-push generate-vapid-keys
 ```
 
-三個沒設齊時，推播會略過，奉納登記不受影響。套用 `supabase/fund/017_push_subscriptions.sql` 後，會計到「設定 → 通知」開啟。
+三個沒設齊時，推播會略過，奉納登記不受影響。套用 `supabase/fund/017_push_subscriptions.sql` 後，成員從首頁「通知」開啟。
 
 ## Learn More
 

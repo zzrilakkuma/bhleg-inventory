@@ -1,6 +1,6 @@
 import { NextResponse, after, type NextRequest } from 'next/server';
 import { adminClient, signedInUserId } from '@/lib/server-auth';
-import { accountantIds, sendToUsers } from '@/lib/push/notify';
+import { sendToOthers } from '@/lib/push/notify';
 import { webPushSender } from '@/lib/push/webpush';
 import { pickMonths } from '@/lib/fund-v2/donate-months';
 import { buildDonationTexts, type FundAccount, type FundHandler, type FundMember, type FundStorage } from '@/lib/fund';
@@ -148,12 +148,11 @@ export async function POST(req: NextRequest) {
   const { data: mine } = await supabase.from('fund_donations').select('months').eq('member_id', member.id);
   const yearMonths = new Set((mine ?? []).flatMap((d) => (d.months as string[]) ?? []).filter((m) => m.startsWith(year)));
 
-  // 通知會計（不含登記者）。內容不寫姓名與金額，鎖定畫面也看得到。失敗不影響登記
+  // 通知所有開啟通知的人（不含登記者）。內容不寫姓名與金額，鎖定畫面也看得到。失敗不影響登記
   after(async () => {
     const send = webPushSender();
     if (!send) { console.warn('[push] VAPID 未設定，略過奉納通知'); return; }
-    const ids = await accountantIds(supabase, userId);
-    await sendToUsers(supabase, ids, { title: '巢穴', body: '有一筆新的奉納，點開核對', url: '/fund-v2', tag: `donation-${tx.id}` }, send);
+    await sendToOthers(supabase, userId, { title: '巢穴', body: '有一筆新的奉納', url: '/fund-v2', tag: `donation-${tx.id}` }, send);
   });
 
   return NextResponse.json({ ok: true, id: tx.id, title: texts.title, months, yearCount: yearMonths.size });
