@@ -2,8 +2,8 @@
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { motion } from 'framer-motion';
-import { DURATION, EASE_OUT } from '@/lib/motion';
+import { AnimatePresence, motion } from 'framer-motion';
+import { DURATION, EASE_IN, EASE_OUT } from '@/lib/motion';
 import { createBrowserClient } from '@supabase/ssr';
 import type { User } from '@supabase/supabase-js';
 import DonateCard from './DonateCard';
@@ -33,6 +33,7 @@ const MENU = [
 export default function Home() {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
+  const [donateOpen, setDonateOpen] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
 
   useEffect(() => {
@@ -83,11 +84,30 @@ export default function Home() {
           </p>
         </motion.header>
 
-        <motion.div {...enter}>
-          <DonateCard supabase={supabase} />
-        </motion.div>
+        <motion.nav {...enter} aria-label="功能" className="menu">
+          {/* 奉納：平常收成一列，點開才在原地展開成告示牌卡片 */}
+          <AnimatePresence initial={false} mode="wait">
+            {donateOpen ? (
+              <motion.div key="open" className="py-4 border-b border-outline"
+                initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }}
+                exit={{ opacity: 0, height: 0, transition: { duration: DURATION.fast, ease: EASE_IN } }}
+                transition={{ duration: DURATION.slow, ease: EASE_OUT }} style={{ overflow: 'hidden' }}>
+                <DonateCard supabase={supabase} />
+                <button type="button" onClick={() => setDonateOpen(false)} aria-expanded="true"
+                  className="mt-3 w-full py-2 text-sm text-on-surface-variant underline underline-offset-4 hover:text-on-surface">
+                  收起
+                </button>
+              </motion.div>
+            ) : (
+              <motion.button key="closed" type="button" onClick={() => setDonateOpen(true)} aria-expanded="false"
+                className="menu-entry w-full" initial={{ opacity: 0 }} animate={{ opacity: 1 }}
+                transition={{ duration: DURATION.fast, ease: EASE_OUT }}>
+                <span className="menu-title text-on-surface">奉納</span>
+                <span className="caps">Offering · 公基金</span>
+              </motion.button>
+            )}
+          </AnimatePresence>
 
-        <motion.nav {...enter} aria-label="其他功能" className="menu">
           {MENU.map((m) => (
             <Link key={m.href} href={m.href} className="menu-entry">
               <span className="menu-title text-on-surface">{m.title}</span>
