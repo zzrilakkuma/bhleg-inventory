@@ -49,4 +49,26 @@ create policy "authenticated update items" on public.items for update to authent
 create or replace function public.update_updated_at_column() returns trigger language plpgsql as $$
 begin new.updated_at = now(); return new; end; $$;
 create trigger update_items_updated_at before update on public.items for each row execute function public.update_updated_at_column();
+
+create table if not exists public.records (
+  id bigserial primary key,
+  item_id bigint not null references public.items(id) on delete cascade,
+  type text not null check (type in ('in', 'out')),
+  quantity numeric not null, reason text not null, stock_after numeric not null,
+  created_by uuid references auth.users(id) on delete set null,
+  created_at timestamptz not null default now(),
+  image_urls text[] default '{}'
+);
+alter table public.records enable row level security;
+create policy "authenticated select records" on public.records for select to authenticated using (true);
+create policy "authenticated insert records" on public.records for insert to authenticated with check (true);
+```
+
+## 庫存 AI（2026-12-16）
+
+依序套用 `supabase/inventory/0NN_*.sql`，再跑檢查（全部在交易內、最後 rollback，不留資料；需要至少一位已綁定且在籍的成員）：
+
+```sh
+node --env-file=.env.development.local scripts/psql.cjs -f supabase/inventory/001_inventory_ai.sql
+node --env-file=.env.development.local scripts/psql.cjs -f supabase/inventory/001_check.sql   # 最後印出 INVENTORY CHECK OK
 ```
