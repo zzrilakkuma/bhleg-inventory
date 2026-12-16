@@ -2,8 +2,8 @@
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { motion } from 'framer-motion';
-import { DURATION, EASE_OUT } from '@/lib/motion';
+import { AnimatePresence, motion } from 'framer-motion';
+import { DURATION, EASE_IN, EASE_OUT } from '@/lib/motion';
 import { createBrowserClient } from '@supabase/ssr';
 import type { User } from '@supabase/supabase-js';
 import DonateCard from './DonateCard';
@@ -33,6 +33,7 @@ const MENU = [
 export default function Home() {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
+  const [donateOpen, setDonateOpen] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
 
   useEffect(() => {
@@ -83,11 +84,32 @@ export default function Home() {
           </p>
         </motion.header>
 
-        <motion.div {...enter}>
-          <DonateCard supabase={supabase} />
-        </motion.div>
+        <motion.nav {...enter} aria-label="功能" className="menu">
+          {/* 奉納：平常收成一列，點開才在原地展開成告示牌卡片。卡片一直掛著，資料在背景先載好，點開不用等 */}
+          <AnimatePresence initial={false} mode="wait">
+            {!donateOpen && (
+              <motion.button key="closed" type="button" onClick={() => setDonateOpen(true)} aria-expanded="false"
+                aria-controls="donate-panel" className="menu-entry w-full"
+                initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+                transition={{ duration: DURATION.fast, ease: EASE_OUT }}>
+                <span className="menu-title text-on-surface">奉納</span>
+                <span className="caps">Offering · 公基金</span>
+              </motion.button>
+            )}
+          </AnimatePresence>
+          <motion.div id="donate-panel" inert={!donateOpen} aria-hidden={!donateOpen}
+            initial={false} animate={donateOpen ? { height: 'auto', opacity: 1 } : { height: 0, opacity: 0 }}
+            transition={{ duration: donateOpen ? DURATION.slow : DURATION.fast, ease: donateOpen ? EASE_OUT : EASE_IN }}
+            style={{ overflow: 'hidden' }}>
+            <div className="py-4 border-b border-outline">
+              <DonateCard supabase={supabase} />
+              <button type="button" onClick={() => setDonateOpen(false)} aria-expanded="true" aria-controls="donate-panel"
+                className="mt-3 w-full py-2 text-sm text-on-surface-variant underline underline-offset-4 hover:text-on-surface">
+                收起
+              </button>
+            </div>
+          </motion.div>
 
-        <motion.nav {...enter} aria-label="其他功能" className="menu">
           {MENU.map((m) => (
             <Link key={m.href} href={m.href} className="menu-entry">
               <span className="menu-title text-on-surface">{m.title}</span>
