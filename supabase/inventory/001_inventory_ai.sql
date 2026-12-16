@@ -20,6 +20,8 @@ begin
   for m in select value from jsonb_array_elements(p_moves) loop
     v_type := m->>'type';
     if v_type is null or v_type not in ('in', 'out') then raise exception '類型只能是入庫或出庫'; end if;
+    -- 只收 JSON 數字：字串 "2"、"NaN"、"Infinity" 都會被 numeric 接受，NaN 會讓庫存永遠壞掉
+    if jsonb_typeof(m->'quantity') is distinct from 'number' then raise exception '數量必須是數字'; end if;
     v_qty := (m->>'quantity')::numeric;
     if v_qty is null or v_qty <= 0 then raise exception '數量必須大於 0'; end if;
 

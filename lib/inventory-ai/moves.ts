@@ -46,12 +46,18 @@ export function validateMove(raw: unknown, items: InvItem[]): { move: Move } | {
   return { move: { id, type: type as Move['type'], itemId, newItem, quantity: q as number, note } };
 }
 
+// 小數相減會留下 1e-17 之類的誤差：預覽一律四捨五入到 6 位
+const round = (n: number) => Math.round(n * 1e6) / 1e6;
+
+/** 數量顯示：最多兩位小數，不留多餘的 0 或小數點。 */
+export const fmtQty = (n: number): string => String(Math.round(n * 100) / 100);
+
 /** 依順序算每筆的「寫入前 → 寫入後」；同一物品的多筆會累加。 */
 export function previewMoves(moves: Move[], items: InvItem[]): { id: string; before: number; after: number; short: boolean }[] {
   const stock = new Map(items.map((i) => [i.id, i.stock]));
   return moves.map((m) => {
     const before = m.itemId == null ? 0 : stock.get(m.itemId) ?? 0;
-    const after = m.type === 'in' ? before + m.quantity : before - m.quantity;
+    const after = round(m.type === 'in' ? before + m.quantity : before - m.quantity);
     if (m.itemId != null) stock.set(m.itemId, after);
     return { id: m.id, before, after, short: after < 0 };
   });

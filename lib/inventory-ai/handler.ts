@@ -45,7 +45,11 @@ export async function handle(req: Request, deps: HandlerDeps): Promise<Response>
 
   const { today, weekday } = taipeiNow((deps.now ?? (() => new Date()))());
   const { data: quota, error: qErr } = await deps.supabase.rpc('inventory_ai_take_quota', { p_day: today, p_limit: DAILY_LIMIT });
-  if (qErr || (quota !== 'ok' && quota !== 'daily_limit')) return json({ error: ERR_NOT_MEMBER }, 403);
+  if (qErr) {
+    console.error('inventory-assistant quota failed:', qErr.code ?? '', qErr.message?.slice(0, 200) ?? '');
+    return json({ error: 'AI 暫時無法回應，請稍後再試' }, 502);
+  }
+  if (quota !== 'ok' && quota !== 'daily_limit') return json({ error: ERR_NOT_MEMBER }, 403);
   if (quota === 'daily_limit') return json({ error: ERR_DAILY }, 429);
 
   try {

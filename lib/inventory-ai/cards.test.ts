@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { applyWritten, mergeMoves, writeMove } from './cards.ts';
+import { applyWritten, closedIds, mergeMoves, writeMove } from './cards.ts';
 import type { MoveCardState } from './cards.ts';
 import { previewMoves } from './moves.ts';
 import type { InvItem, Move } from './moves.ts';
@@ -34,4 +34,15 @@ test('writeMove sends one move and returns its stock; rpc errors surface verbati
   assert.deepEqual(sent, ['inventory_apply_moves', { p_moves: [m] }]);
   const bad = { rpc: async () => ({ data: null, error: { message: '庫存不足（現在 0）' } }) } as any;
   await assert.rejects(writeMove(bad, m), /庫存不足（現在 0）/);
+});
+
+test('a card sent to the form for editing is closed: not merged over, and reported in closedIds', () => {
+  const cards: Record<string, MoveCardState> = { e: { status: 'edited' } };
+  assert.deepEqual(closedIds(cards), ['e']);
+  assert.deepEqual(mergeMoves([move({ id: 'e', quantity: 1 })], cards, [move({ id: 'e', quantity: 5 })]).map((m) => m.quantity), [1]);
+});
+
+test('writeMove turns a duplicate-name violation into a readable message', async () => {
+  const dup = { rpc: async () => ({ data: null, error: { code: '23505', message: 'duplicate key value violates unique constraint "items_name_norm_idx"' } }) } as any;
+  await assert.rejects(writeMove(dup, move({ id: 'a' })), /^Error: 已有同名物品/);
 });

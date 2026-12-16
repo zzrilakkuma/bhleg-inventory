@@ -8,4 +8,10 @@ export const CATEGORIES = [
   '倉庫（maker、硬體）',
 ] as const;
 
+/** 新增物品失敗的提示：同名（唯一索引 23505）要說清楚，否則重試永遠不會成功。 */
+export function itemSaveErrorText(err: unknown): string {
+  const code = typeof err === 'object' && err !== null && 'code' in err ? (err as { code?: unknown }).code : undefined;
+  return code === '23505' ? '已有同名物品，請直接選那個物品' : '新增物品失敗，請稍後再試';
+}
+
 export const COMMON_UNITS = ['瓶', '包', '罐', '個', '串', '組', 'kg', 'L'] as const;

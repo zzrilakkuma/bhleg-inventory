@@ -3,7 +3,7 @@
 import { useState, Suspense } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { CATEGORIES, COMMON_UNITS } from '@/lib/inventory';
+import { CATEGORIES, COMMON_UNITS, itemSaveErrorText } from '@/lib/inventory';
 import toast from 'react-hot-toast';
 import { itemsApi, recordsApi, uploadImages } from '@/lib/supabase-client';
 
@@ -108,7 +108,7 @@ function NewItemForm() {
       router.push(returnTo);
     } catch (error) {
       console.error('新增物品失敗:', error);
-      toast.error('新增物品失敗，請稍後再試');
+      toast.error(itemSaveErrorText(error));
     }
   };
 

@@ -35,12 +35,18 @@ test('no user → 401', async () => {
   assert.deepEqual(await res.json(), { error: '請重新登入' });
 });
 
-test('not a claimed member, or quota rpc error → 403', async () => {
-  for (const quota of ['not_member', 'error']) {
-    const res = await handle(req(goodBody), deps({ supabase: fakeSupabase({ quota }) }));
-    assert.equal(res.status, 403);
-    assert.deepEqual(await res.json(), { error: '請先在首頁選擇你是哪位成員' });
-  }
+test('not a claimed member → 403', async () => {
+  const res = await handle(req(goodBody), deps({ supabase: fakeSupabase({ quota: 'not_member' }) }));
+  assert.equal(res.status, 403);
+  assert.deepEqual(await res.json(), { error: '請先在首頁選擇你是哪位成員' });
+});
+
+test('quota rpc error → 502 generic, not a misleading 403', async () => {
+  await quiet(async () => {
+    const res = await handle(req(goodBody), deps({ supabase: fakeSupabase({ quota: 'error' }) }));
+    assert.equal(res.status, 502);
+    assert.deepEqual(await res.json(), { error: 'AI 暫時無法回應，請稍後再試' });
+  });
 });
 
 test('per-minute and daily limits → 429 with their own text', async () => {

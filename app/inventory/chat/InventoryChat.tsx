@@ -133,7 +133,7 @@ export default function InventoryChat({ entry, onWritten, onEdit }: {
             return (
               <MoveCard key={m.id} move={m} item={items.find((i) => i.id === m.itemId)} before={p?.before ?? 0} after={p?.after ?? 0}
                 short={p?.short ?? false} state={state(m.id)} locked={busy || writing}
-                onWrite={() => write(m)} onEdit={() => onEdit(m)} onSkip={() => setCards((c) => ({ ...c, [m.id]: { status: 'skipped' } }))} />
+                onWrite={() => write(m)} onEdit={() => { setCards((c) => ({ ...c, [m.id]: { status: 'edited' } })); onEdit(m); }} onSkip={() => setCards((c) => ({ ...c, [m.id]: { status: 'skipped' } }))} />
             );
           })}
         </div>

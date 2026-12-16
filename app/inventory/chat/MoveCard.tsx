@@ -1,10 +1,9 @@
 "use client";
 
-import type { InvItem, Move } from '@/lib/inventory-ai/moves';
+import { fmtQty as fmt, type InvItem, type Move } from '@/lib/inventory-ai/moves';
 import type { MoveCardState } from '@/lib/inventory-ai/cards';
 
 const btn = 'flex-1 !min-h-10 text-sm';
-const fmt = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(2).replace(/0+$/, ''));
 
 export default function MoveCard({ move: m, item, before, after, short, state, locked, onWrite, onEdit, onSkip }: {
   move: Move; item: InvItem | undefined; before: number; after: number; short: boolean; state: MoveCardState; locked: boolean;
@@ -27,6 +26,8 @@ export default function MoveCard({ move: m, item, before, after, short, state, l
         <p className="mt-3 text-sm text-on-surface">已寫入 · 庫存 <span className="num">{fmt(state.stockAfter)}</span> {unit}</p>
       ) : state.status === 'skipped' ? (
         <p className="mt-3 text-sm text-on-surface-variant">已略過</p>
+      ) : state.status === 'edited' ? (
+        <p className="mt-3 text-sm text-on-surface-variant">已改用表單記錄</p>
       ) : (
         <>
           <p className="num mt-2 text-sm text-on-surface-variant">庫存 {fmt(before)} → {fmt(after)} {unit}</p>

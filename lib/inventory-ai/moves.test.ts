@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { matchItems, normName, previewMoves, validateMove } from './moves.ts';
+import { fmtQty, matchItems, normName, previewMoves, validateMove } from './moves.ts';
 import type { InvItem, Move } from './moves.ts';
 
 const items: InvItem[] = [
@@ -70,4 +70,14 @@ test('matchItems finds names by containment, ignoring brackets', () => {
   assert.deepEqual(matchItems('龜甲萬醬油', items).map((i) => i.id), [1]);
   assert.deepEqual(matchItems('xyz', items), []);
   assert.deepEqual(matchItems('  ', items), []);
+});
+
+test('previewMoves does not report float dust as a shortage or as non-zero', () => {
+  const it: InvItem[] = [{ id: 7, name: '米', category: '廚房', unit: 'kg', stock: 0.3 }];
+  const p = previewMoves([move({ id: 'a', itemId: 7, quantity: 0.1 }), move({ id: 'b', itemId: 7, quantity: 0.2 })], it);
+  assert.deepEqual(p[1], { id: 'b', before: 0.2, after: 0, short: false });
+});
+
+test('fmtQty shows at most two decimals without a dangling dot', () => {
+  assert.deepEqual([fmtQty(3), fmtQty(0.5), fmtQty(1 / 3), fmtQty(0.001), fmtQty(2.10)], ['3', '0.5', '0.33', '0', '2.1']);
 });

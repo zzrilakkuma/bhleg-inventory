@@ -70,7 +70,10 @@ begin
     jsonb_build_object('type', 'in', 'itemId', egg, 'newItem', null, 'quantity', 0, 'note', null),
     jsonb_build_object('type', 'in', 'itemId', egg, 'newItem', null, 'quantity', -1, 'note', null),
     jsonb_build_object('type', 'sideways', 'itemId', egg, 'newItem', null, 'quantity', 1, 'note', null),
-    jsonb_build_object('type', 'in', 'itemId', null, 'newItem', null, 'quantity', 1, 'note', null)
+    jsonb_build_object('type', 'in', 'itemId', null, 'newItem', null, 'quantity', 1, 'note', null),
+    jsonb_build_object('type', 'in', 'itemId', egg, 'newItem', null, 'quantity', '2', 'note', null),
+    jsonb_build_object('type', 'in', 'itemId', egg, 'newItem', null, 'quantity', 'NaN', 'note', null),
+    jsonb_build_object('type', 'in', 'itemId', egg, 'newItem', null, 'quantity', 'Infinity', 'note', null)
   ] loop
     ok := false;
     begin
