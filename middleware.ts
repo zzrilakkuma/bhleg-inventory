@@ -82,11 +82,11 @@ export const config = {
      * - favicon.ico (favicon file)
      * - supabase/functions/ (edge functions)
      * - api/fund/donate (route 自己回 JSON 401)
-     * - api/fund-assistant (route 自己回 JSON 401，不要被導向 /login)
+     * - api/fund-assistant、api/inventory-assistant (route 自己回 JSON 401，不要被導向 /login)
      * - api/push (route 自己回 JSON 401)
      * - manifest.webmanifest、sw.js (加入主畫面與推播要在未登入時也抓得到)
      * Feel free to modify this pattern to include more paths.
      */
-    '/((?!_next/static|_next/image|favicon.ico|auth/callback|privacy|supabase/functions|api/ping|api/fund-assistant|api/fund/donate|api/push$|manifest\\.webmanifest$|sw\\.js$|.*\.(?:png|svg|jpg|webp)$).*)',
+    '/((?!_next/static|_next/image|favicon.ico|auth/callback|privacy|supabase/functions|api/ping|api/fund-assistant|api/inventory-assistant|api/fund/donate|api/push$|manifest\\.webmanifest$|sw\\.js$|.*\.(?:png|svg|jpg|webp)$).*)',
   ],
 };
