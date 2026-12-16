@@ -1,10 +1,12 @@
 "use client";
 
+// 這台裝置的推播開關，所有成員都能開。
 import { useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
 import toast from 'react-hot-toast';
 import { supabase } from '@/lib/supabase-client';
 import { disablePush, enablePush, readPushState, type PushState } from '@/lib/push/device';
-import { Card, SectionLabel } from '../../ui';
+import { Card } from '../fund-v2/ui';
 
 const btnCls = 'btn-secondary text-sm shrink-0';
 
@@ -16,7 +18,7 @@ const HINT: Record<PushState, string> = {
   on: '這台裝置會收到通知（內容不含姓名與金額）。關閉後就不會再收到。',
 };
 
-export default function Notifications() {
+export default function NotificationsPage() {
   const [state, setState] = useState<PushState | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -45,8 +47,12 @@ export default function Notifications() {
 
   const canToggle = state === 'on' || state === 'off';
   return (
-    <div className="mt-8">
-      <SectionLabel>通知</SectionLabel>
+    <div className="mx-auto min-h-screen w-full max-w-[480px] px-5 py-8 md:px-6">
+      <header className="mb-6">
+        <Link href="/" className="inline-block py-2 mb-4 text-sm text-on-surface-variant hover:text-on-surface">← 返回首頁</Link>
+        <p className="caps">Notifications</p>
+        <h1 className="page-title">通知</h1>
+      </header>
       {err && <p role="alert" className="error-banner mb-3">！{err}</p>}
       {!state && <p className="text-on-surface-variant text-sm">載入中...</p>}
       {state && (

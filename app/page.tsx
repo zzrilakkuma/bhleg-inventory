@@ -30,6 +30,7 @@ const MENU = [
   { href: '/inventory', title: '查看庫存', sub: 'Inventory' },
   { href: '/records', title: '最近記錄', sub: 'Records' },
   { href: '/fund-v2', title: '公基金', sub: 'Fund · 帳與結算' },
+  { href: '/notifications', title: '通知', sub: 'Notifications' },
 ];
 
 export default function Home() {

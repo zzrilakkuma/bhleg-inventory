@@ -24,23 +24,13 @@ export async function sendToSubscription(admin: SupabaseClient, sub: PushSub, ms
   }
 }
 
-/** 同時送給這些使用者的所有裝置。永不丟例外。 */
-export async function sendToUsers(admin: SupabaseClient, userIds: string[], msg: PushMessage, send: PushSender): Promise<void> {
-  if (userIds.length === 0) return;
+/** 同時送給所有開啟通知的裝置，排除指定的使用者。永不丟例外。 */
+export async function sendToOthers(admin: SupabaseClient, excludeUserId: string, msg: PushMessage, send: PushSender): Promise<void> {
   try {
-    const { data, error } = await admin.from('push_subscriptions').select('endpoint,p256dh,auth').in('user_id', userIds);
+    const { data, error } = await admin.from('push_subscriptions').select('endpoint,p256dh,auth').neq('user_id', excludeUserId);
     if (error) { console.error('[push] 讀取訂閱失敗'); return; }
     await Promise.all((data ?? []).map((s) => sendToSubscription(admin, s as PushSub, msg, send)));
   } catch {
     console.error('[push] 推播失敗');
   }
-}
-
-/** 送出當下才查會計（被降級的人就收不到），排除指定的使用者。失敗回空陣列。 */
-export async function accountantIds(admin: SupabaseClient, excludeUserId: string): Promise<string[]> {
-  try {
-    const { data, error } = await admin.from('fund_roles').select('user_id').eq('role', 'accountant').neq('user_id', excludeUserId);
-    if (error) return [];
-    return (data ?? []).map((r) => r.user_id as string);
-  } catch { return []; }
 }
