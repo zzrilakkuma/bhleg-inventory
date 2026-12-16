@@ -17,9 +17,8 @@ export default function WelcomePage() {
 
   useEffect(() => {
     (async () => {
-      const r = await fetch('/api/fund/donate');
-      const j = r.ok ? await r.json() : null;
-      if (j?.me) { router.replace('/'); return; }
+      const { data: mine } = await supabase.rpc('my_fund_member');
+      if (mine) { router.replace('/'); return; }
       const { data, error } = await supabase.rpc('unclaimed_fund_members');
       if (error) { setErr('讀不到成員名單，請重新整理'); setMembers([]); return; }
       setMembers(data ?? []);
@@ -35,6 +34,9 @@ export default function WelcomePage() {
     router.replace('/');
   };
 
+  // 還不知道有沒有綁定前什麼都不畫，已綁定的人不會看到選人頁閃一下
+  if (members === null) return <div className="min-h-screen bg-surface" />;
+
   return (
     <div className="flex min-h-screen flex-col items-center px-5 py-12 bg-surface text-on-surface">
       <main className="w-full max-w-[480px] flex flex-col gap-6">
@@ -44,7 +46,6 @@ export default function WelcomePage() {
           <p className="text-sm text-on-surface-variant mt-2">選一次就好，之後用 Google 登入會直接認得你。</p>
         </header>
 
-        {members === null && <p className="text-center text-sm text-on-surface-variant">載入中…</p>}
         {members && members.length === 0 && !err && (
           <p className="text-center text-sm text-on-surface-variant">名單上的人都已經選過了。找不到自己的話，請跟會計說。</p>
         )}

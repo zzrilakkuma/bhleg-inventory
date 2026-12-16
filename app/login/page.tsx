@@ -203,7 +203,9 @@ export default function LoginPage() {
         } else {
           toast.success(`歡迎回來，${name}`);
           rememberLogin('password');
-          window.location.href = '/welcome'; // 還沒綁成員的先去選；已綁定的 /welcome 會直接送回首頁
+          // 已綁成員直接回首頁；還沒綁的才去選人頁（不讓已綁定的人看到選人頁閃一下）
+          const { data: mine } = await supabase.rpc('my_fund_member');
+          window.location.href = mine ? '/' : '/welcome';
         }
       }
     }
