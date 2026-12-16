@@ -20,6 +20,24 @@ You can start editing the page by modifying `app/page.tsx`. The page auto-update
 
 This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
 
+## 環境變數
+
+Supabase 與 AI 相關變數放在 `.env.local`（Vercel 也要設）。奉納推播通知另外需要三個：
+
+| 變數 | 說明 |
+| --- | --- |
+| `NEXT_PUBLIC_VAPID_PUBLIC_KEY` | VAPID 公鑰（會進到瀏覽器端，改了要重新 build） |
+| `VAPID_PRIVATE_KEY` | VAPID 私鑰（只放伺服器，不要外流） |
+| `VAPID_SUBJECT` | 聯絡方式，例如 `mailto:bhlegart@gmail.com` |
+
+產生一組金鑰：
+
+```bash
+npx web-push generate-vapid-keys
+```
+
+三個沒設齊時，推播會略過，奉納登記不受影響。套用 `supabase/fund/017_push_subscriptions.sql` 後，成員從首頁「通知」開啟。
+
 ## Learn More
 
 To learn more about Next.js, take a look at the following resources:

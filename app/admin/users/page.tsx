@@ -29,7 +29,7 @@ export default function UsersManagementPage() {
   }, []);
 
   const checkAdminAndLoadUsers = async () => {
-    const { data: { user } } = await supabase.auth.getUser();
+    const user = (await supabase.auth.getSession()).data.session?.user ?? null; // 瀏覽器本地的 session，不打網路
 
     if (!user) {
       toast.error('請先登入');

@@ -1,30 +1,11 @@
-import { NextResponse, type NextRequest } from 'next/server';
-import { createClient } from '@supabase/supabase-js';
-import { createServerClient } from '@supabase/ssr';
-import { cookies } from 'next/headers';
+import { NextResponse, after, type NextRequest } from 'next/server';
+import { adminClient, signedInUserId } from '@/lib/server-auth';
+import { sendToOthers } from '@/lib/push/notify';
+import { webPushSender } from '@/lib/push/webpush';
 import { pickMonths } from '@/lib/fund-v2/donate-months';
 import { buildDonationTexts, type FundAccount, type FundHandler, type FundMember, type FundStorage } from '@/lib/fund';
 
 // 首頁「繳奉納」的後端：必須登入，檢查後以 service role 寫入（一般成員沒有帳本寫入權限）。
-
-const adminClient = () => {
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!key) return null;
-  return createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, key, {
-    auth: { autoRefreshToken: false, persistSession: false },
-  });
-};
-
-/** 有登入就回傳使用者 id，否則 null（只讀 cookie，不寫入）。 */
-const signedInUserId = async (): Promise<string | null> => {
-  const cookieStore = await cookies();
-  const client = createServerClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
-    cookies: { getAll: () => cookieStore.getAll(), setAll: () => {} },
-  });
-  const { data } = await client.auth.getUser();
-  return data.user?.id ?? null;
-};
-
 
 export async function GET(req: NextRequest) {
   // 看到表單內容之前先驗通關密語（密語放 header，不放網址）
@@ -44,7 +25,11 @@ export async function GET(req: NextRequest) {
 
   const all = (members.data ?? []) as (FundMember & { user_id: string | null })[];
   const me = userId ? all.find((m) => m.user_id === userId)?.id ?? null : null;
+  // 我已登記的月份一起回，首頁奉納卡不用再排隊查一次
+  const mine = me ? await supabase.from('fund_donations').select('months').eq('member_id', me) : null;
+  const myMonths = (mine?.data ?? []).flatMap((x) => (x.months as string[]) ?? []);
   return NextResponse.json({
+    myMonths,
     me,
     // eslint-disable-next-line @typescript-eslint/no-unused-vars -- user_id 不外流
     members: all.map(({ user_id: _u, ...m }) => m) as FundMember[],
@@ -162,6 +147,13 @@ export async function POST(req: NextRequest) {
   const year = months[0].slice(0, 4);
   const { data: mine } = await supabase.from('fund_donations').select('months').eq('member_id', member.id);
   const yearMonths = new Set((mine ?? []).flatMap((d) => (d.months as string[]) ?? []).filter((m) => m.startsWith(year)));
+
+  // 通知所有開啟通知的人（不含登記者）。內容不寫姓名與金額，鎖定畫面也看得到。失敗不影響登記
+  after(async () => {
+    const send = webPushSender();
+    if (!send) { console.warn('[push] VAPID 未設定，略過奉納通知'); return; }
+    await sendToOthers(supabase, userId, { title: '巢穴', body: '有一筆新的奉納', url: '/fund-v2', tag: `donation-${tx.id}` }, send);
+  });
 
   return NextResponse.json({ ok: true, id: tx.id, title: texts.title, months, yearCount: yearMonths.size });
 }

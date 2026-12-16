@@ -17,5 +17,7 @@ export async function GET(request: NextRequest) {
   });
   const { error } = await supabase.auth.exchangeCodeForSession(code);
   if (error) return NextResponse.redirect(new URL('/login?error=oauth', url.origin));
-  return NextResponse.redirect(new URL('/welcome', url.origin));
+  // 已綁成員直接回首頁；還沒綁的才去選人頁
+  const { data: mine } = await supabase.rpc('my_fund_member');
+  return NextResponse.redirect(new URL(mine ? '/' : '/welcome', url.origin));
 }

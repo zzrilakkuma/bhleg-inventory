@@ -7,6 +7,7 @@ import { useRouter } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import toast, { Toaster } from 'react-hot-toast';
 import { DURATION, EASE_IN, EASE_OUT } from '@/lib/motion';
+import { clearViewCache } from '@/lib/view-cache';
 
 // Initialize Supabase client
 const supabase = createBrowserClient(
@@ -17,7 +18,8 @@ const supabase = createBrowserClient(
 // 記住上次用哪種方式登入（只存在這支手機／瀏覽器），下次在那個選項旁標「上次使用」。
 type LoginMethod = 'password' | 'google';
 const LAST_LOGIN_KEY = 'bhleg:last-login';
-const rememberLogin = (m: LoginMethod) => { try { localStorage.setItem(LAST_LOGIN_KEY, m); } catch {} };
+// 換人登入時把上一個人的畫面暫存清掉
+const rememberLogin = (m: LoginMethod) => { clearViewCache(); try { localStorage.setItem(LAST_LOGIN_KEY, m); } catch {} };
 const oauth = (provider: 'google') => {
   rememberLogin(provider);
   supabase.auth.signInWithOAuth({ provider, options: { redirectTo: `${window.location.origin}/auth/callback` } });
@@ -203,7 +205,9 @@ export default function LoginPage() {
         } else {
           toast.success(`歡迎回來，${name}`);
           rememberLogin('password');
-          window.location.href = '/welcome'; // 還沒綁成員的先去選；已綁定的 /welcome 會直接送回首頁
+          // 已綁成員直接回首頁；還沒綁的才去選人頁（不讓已綁定的人看到選人頁閃一下）
+          const { data: mine } = await supabase.rpc('my_fund_member');
+          window.location.href = mine ? '/' : '/welcome';
         }
       }
     }

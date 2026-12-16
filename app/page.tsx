@@ -7,6 +7,8 @@ import { DURATION, EASE_IN, EASE_OUT } from '@/lib/motion';
 import { createBrowserClient } from '@supabase/ssr';
 import type { User } from '@supabase/supabase-js';
 import DonateCard from './DonateCard';
+import { clearViewCache } from '@/lib/view-cache';
+import { disablePushQuietly } from '@/lib/push/device';
 
 // Initialize the Supabase client.
 // Note: We are creating a new client instance here for the page.
@@ -28,6 +30,7 @@ const MENU = [
   { href: '/inventory', title: '查看庫存', sub: 'Inventory' },
   { href: '/records', title: '最近記錄', sub: 'Records' },
   { href: '/fund-v2', title: '公基金', sub: 'Fund · 帳與結算' },
+  { href: '/notifications', title: '通知', sub: 'Notifications' },
 ];
 
 export default function Home() {
@@ -38,7 +41,7 @@ export default function Home() {
 
   useEffect(() => {
     const checkUser = async () => {
-      const { data: { user } } = await supabase.auth.getUser();
+      const user = (await supabase.auth.getSession()).data.session?.user ?? null; // 瀏覽器本地的 session，不打網路
       setUser(user);
       setIsAdmin(user?.user_metadata?.is_admin === true);
       setLoading(false);
@@ -48,7 +51,10 @@ export default function Home() {
   }, []);
 
   const handleLogout = async () => {
+    // 先關掉這台裝置的通知（要趁還登入著），盡力而為、最多等 2 秒
+    await disablePushQuietly(supabase);
     await supabase.auth.signOut();
+    clearViewCache();
     window.location.href = '/login';
   };
 

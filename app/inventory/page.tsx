@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { itemsApi, Item } from '@/lib/supabase-client';
+import { readView, writeView } from '@/lib/view-cache';
 
 // 類別定義
 const CATEGORIES = [
@@ -30,10 +31,14 @@ export default function InventoryPage() {
   }, []);
 
   const loadItems = async () => {
+    // 上次的清單先顯示，背景再抓新的
+    const cached = readView<Item[]>('inventory');
+    if (cached) { setAllItems(cached); setLoading(false); }
     try {
-      setLoading(true);
+      if (!cached) setLoading(true);
       const items = await itemsApi.getAll();
       setAllItems(items);
+      writeView('inventory', items);
     } catch (error) {
       console.error('載入物品失敗:', error);
     } finally {
