@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import toast from 'react-hot-toast';
 import { supabase } from '@/lib/supabase-client';
-import { disablePush, enablePush, readPushState, type PushState } from '@/lib/push/device';
+import { disablePush, dismissPrompt, enablePush, readPushState, type PushState } from '@/lib/push/device';
 import { Card } from '../fund-v2/ui';
 
 const btnCls = 'btn-secondary text-sm shrink-0';
@@ -31,7 +31,7 @@ export default function NotificationsPage() {
     if (busy || !state) return;
     setBusy(true); setErr(null);
     try {
-      if (state === 'on') { await disablePush(supabase); toast.success('已關閉這台裝置的通知'); }
+      if (state === 'on') { await disablePush(supabase); dismissPrompt(); toast.success('已關閉這台裝置的通知'); }
       else {
         if (!vapid) throw new Error('尚未設定推播金鑰');
         await enablePush(supabase, vapid);
