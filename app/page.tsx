@@ -7,6 +7,7 @@ import { DURATION, EASE_IN, EASE_OUT } from '@/lib/motion';
 import { createBrowserClient } from '@supabase/ssr';
 import type { User } from '@supabase/supabase-js';
 import DonateCard from './DonateCard';
+import { clearViewCache } from '@/lib/view-cache';
 import { disablePushQuietly } from '@/lib/push/device';
 
 // Initialize the Supabase client.
@@ -52,6 +53,7 @@ export default function Home() {
     // 先關掉這台裝置的通知（要趁還登入著），盡力而為、最多等 2 秒
     await disablePushQuietly(supabase);
     await supabase.auth.signOut();
+    clearViewCache();
     window.location.href = '/login';
   };
 

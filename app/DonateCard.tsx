@@ -7,6 +7,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { Chip } from '@/app/fund-v2/ui';
 import { DURATION, EASE_IN, EASE_OUT } from '@/lib/motion';
+import { readView, writeView } from '@/lib/view-cache';
 import { MONTHLY_CAP, STANDARD_AMOUNT, monthLabel, monthsLabel, todayISO, type FundHandler, type FundMember } from '@/lib/fund';
 
 const Label = ({ children }: { children: React.ReactNode }) => <div className="text-sm text-on-surface-variant mb-1 mt-4 first:mt-0">{children}</div>;
@@ -51,13 +52,23 @@ export default function DonateCard({ supabase }: { supabase: SupabaseClient }) {
   const [done, setDone] = useState<Done | null>(null);
   const [celebrate, setCelebrate] = useState(false);  // 剛送出：播蓋印動畫
 
+  // 上次的資料先顯示（暫存），背景再抓新的；我已繳的月份跟著同一個回應回來
+  const [myMonths, setMyMonths] = useState<string[] | null>(null);
   useEffect(() => {
+    type Resp = { members: FundMember[]; handlers: FundHandler[]; me: number | null; myMonths?: string[] };
+    const apply = (j: Resp) => {
+      setMembers(j.members); setHandlers(j.handlers);
+      if (j.me) { setMe(j.me); setMemberId((cur) => cur ?? j.me); }
+      if (j.myMonths) setMyMonths(j.myMonths);
+      setLoaded(true);
+    };
+    const cached = readView<Resp>('donate');
+    if (cached) apply(cached);
     fetch('/api/fund/donate').then(async (r) => {
       const j = await r.json();
       if (!r.ok) throw new Error(j.error ?? '讀取失敗');
-      setMembers(j.members); setHandlers(j.handlers);
-      if (j.me) { setMe(j.me); setMemberId(j.me); }
-    }).catch((e: Error) => setLoadErr(e.message)).finally(() => setLoaded(true));
+      apply(j); writeView('donate', j);
+    }).catch((e: Error) => { if (!cached) setLoadErr(e.message); }).finally(() => setLoaded(true));
   }, []);
 
   const member = members.find((m) => m.id === memberId) ?? null;
@@ -70,11 +81,13 @@ export default function DonateCard({ supabase }: { supabase: SupabaseClient }) {
     setPaidLoaded(false);
     if (!member) { setPaidMonths([]); setPaidLoaded(true); return; }
     setLast5(member.default_last5 ?? '');
+    // 自己的月份已經跟著 API 回來了，不用再查
+    if (member.id === me && myMonths) { setPaidMonths(myMonths); setPaidLoaded(true); return; }
     supabase.from('fund_donations').select('months').eq('member_id', member.id).then(({ data }) => {
       setPaidMonths((data ?? []).flatMap((x) => (x.months as string[]) ?? []));
       setPaidLoaded(true);
     });
-  }, [member, supabase]);
+  }, [member, supabase, me, myMonths]);
 
   const yearCount = new Set(paidMonths.filter((m) => m.startsWith(thisMonth.slice(0, 4)))).size;
   const amt = Number(amount.replace(/,/g, ''));
