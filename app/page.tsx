@@ -7,8 +7,9 @@ import { DURATION, EASE_IN, EASE_OUT } from '@/lib/motion';
 import { createBrowserClient } from '@supabase/ssr';
 import type { User } from '@supabase/supabase-js';
 import DonateCard from './DonateCard';
+import PushPrompt from './PushPrompt';
 import { clearViewCache } from '@/lib/view-cache';
-import { disablePushQuietly } from '@/lib/push/device';
+import { disablePushQuietly, resetPrompt } from '@/lib/push/device';
 
 // Initialize the Supabase client.
 // Note: We are creating a new client instance here for the page.
@@ -53,6 +54,7 @@ export default function Home() {
   const handleLogout = async () => {
     // 先關掉這台裝置的通知（要趁還登入著），盡力而為、最多等 2 秒
     await disablePushQuietly(supabase);
+    resetPrompt();
     await supabase.auth.signOut();
     clearViewCache();
     window.location.href = '/login';
@@ -78,7 +80,7 @@ export default function Home() {
   }
 
   return (
-    <div className="flex min-h-screen flex-col items-center px-5 md:px-6 py-8">
+    <div className="flex min-h-screen flex-col items-center gap-8 px-5 md:px-6 py-8">
       <main className="w-full max-w-[480px] flex flex-col gap-8">
         <motion.header {...enter} className="flex flex-col items-center gap-1 text-center">
           <h1 className="font-brand font-bold text-[22px] leading-7 tracking-[0.2em] indent-[0.2em] text-on-surface">巢穴</h1>
@@ -130,6 +132,7 @@ export default function Home() {
           )}
         </motion.nav>
       </main>
+      <PushPrompt supabase={supabase} />
     </div>
   );
 }

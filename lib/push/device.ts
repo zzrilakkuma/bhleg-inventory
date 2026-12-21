@@ -90,3 +90,9 @@ export async function disablePush(supabase: SupabaseClient): Promise<void> {
 export async function disablePushQuietly(supabase: SupabaseClient, ms = 2000): Promise<void> {
   await Promise.race([disablePush(supabase).catch(() => {}), new Promise<void>((r) => setTimeout(r, ms))]);
 }
+
+// 首頁的詢問：按過「先不要」或自己關掉通知後就不再問，登出時重設，下次登入再問一次。
+const DISMISSED = 'push-prompt-dismissed';
+export const promptDismissed = (): boolean => { try { return localStorage.getItem(DISMISSED) === '1'; } catch { return false; } };
+export const dismissPrompt = (): void => { try { localStorage.setItem(DISMISSED, '1'); } catch { /* 無痕模式等 */ } };
+export const resetPrompt = (): void => { try { localStorage.removeItem(DISMISSED); } catch { /* 同上 */ } };
